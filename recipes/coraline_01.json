@@ -1,0 +1,26 @@
+{
+  "kind": "thread",
+  "args": {
+    "x": 720,
+    "n_nodes": 500,
+    "filename": "_coraline_0.jpg",
+    "w_filename": "_coraline_w2.jpg",
+    "palette": [
+      [255, 255, 255],
+      [255, 50, 255],
+      [60, 200, 255],
+      [0, 60, 160],
+      [120, 50, 200],
+      [0, 0, 0]
+    ],
+    "n_lines_per_color": [400, 851, 3401, 3233, 1201, 8762],
+    "shape": "Rectangle",
+    "n_random_lines": 130,
+    "darkness": 0.15,
+    "blur_rad": 4,
+    "group_orders": "1,1,2,2,3,3,4,5,6,1,1,2,2,3,3,4,5,6,1,2,3,4,5,6"
+  },
+  "paint": {
+    "x_output": 800
+  }
+}

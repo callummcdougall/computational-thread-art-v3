@@ -1,0 +1,28 @@
+{
+  "kind": "thread",
+  "args": {
+    "x": 1450,
+    "n_nodes": 336,
+    "filename": "moon-footprint-mono-patches-contrast.png",
+    "w_filename": "moon-footprint-weighting.png",
+    "palette": [
+      [255, 255, 255],
+      [100, 100, 100],
+      [0, 0, 0]
+    ],
+    "other_colors_weighting": [
+      [1.0, -0.05, 0.0],
+      [0.0, 1.0, 0.0],
+      [0.0, 0.0, 1.0]
+    ],
+    "n_lines_per_color": [1650, 900, 3300],
+    "shape": "Circle",
+    "n_random_lines": 150,
+    "darkness": [0.21, 0.45, 0.16],
+    "blur_rad": 4,
+    "group_orders": "1,1,1,2,2,3,1,1,2,3,3,1,2,3,3,1,2,3,3"
+  },
+  "paint": {
+    "x_output": 700
+  }
+}

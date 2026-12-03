@@ -1,0 +1,28 @@
+{
+  "kind": "thread",
+  "args": {
+    "x": 1000,
+    "n_nodes": 500,
+    "filename": "tron_bikes.jpg",
+    "w_filename": "tron_bikes_w.jpg",
+    "palette": [
+      [0, 255, 255],
+      [255, 130, 0],
+      [0, 0, 0]
+    ],
+    "n_lines_per_color": [1400, 800, 12000],
+    "shape": "Rectangle",
+    "n_random_lines": 150,
+    "darkness": [0.11, 0.11, 0.15],
+    "other_colors_weighting": [
+      [1.0, -0.2, 0.0],
+      [-0.2, 1.0, 0.0],
+      [0.0, 0.0, 1.0]
+    ],
+    "blur_rad": 3,
+    "group_orders": 3
+  },
+  "paint": {
+    "x_output": 800
+  }
+}

@@ -1,0 +1,28 @@
+{
+  "kind": "thread",
+  "args": {
+    "n_nodes": 320,
+    "blur_rad": 4,
+    "critical_fracs": [0.18, 0.07],
+    "critical_frac_penalty_power_decay": 0.3,
+    "width_to_gap_ratio": 0.6666666666666666,
+    "x": 750,
+    "filename": "phoenix_sq2.jpg",
+    "w_filename": null,
+    "palette": [
+      [255, 162, 0],
+      [255, 0, 0],
+      [0, 145, 255],
+      [0, 0, 0]
+    ],
+    "n_lines_per_color": [1250, 850, 1300, 2450],
+    "shape": "Ellipse",
+    "n_random_lines": 120,
+    "darkness": [0.17, 0.19, 0.15, 0.19],
+    "group_orders": "3,2,1,4,4,3,3,2,1,4"
+  },
+  "paint": {
+    "inner_background_color": [0, 0, 0],
+    "background_color": [255, 252, 235]
+  }
+}

@@ -1,0 +1,32 @@
+{
+  "kind": "thread",
+  "args": {
+    "n_nodes": 320,
+    "blur_rad": 4,
+    "critical_fracs": [0.18, 0.07],
+    "critical_frac_penalty_power_decay": 0.3,
+    "width_to_gap_ratio": 0.6666666666666666,
+    "x": 700,
+    "filename": "london_bus_4_exp.jpg",
+    "w_filename": "london_bus_w2_exp.jpg",
+    "palette": [
+      [255, 255, 255],
+      [255, 0, 0],
+      [0, 0, 0]
+    ],
+    "n_lines_per_color": [1400, 1200, 2400],
+    "shape": "Ellipse",
+    "n_random_lines": 120,
+    "darkness": [0.16, 0.12, 0.13],
+    "group_orders": "2,1,2,3,1,2,3,3",
+    "neg_penalty_multiplier": 0.4
+  },
+  "paint": {
+    "line_width_multiplier": 1.5,
+    "html_line_width_multiplier": 1.5,
+    "html_bg_color": [180, 180, 180],
+    "inner_background_color": [180, 180, 180],
+    "background_color": [255, 255, 255],
+    "rand_perm": 0.002
+  }
+}

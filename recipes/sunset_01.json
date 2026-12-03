@@ -1,0 +1,30 @@
+{
+  "kind": "thread",
+  "args": {
+    "x": 1400,
+    "n_nodes": 360,
+    "filename": "sunset.png",
+    "w_filename": null,
+    "palette": [
+      [255, 255, 0],
+      [0, 0, 255],
+      [128, 0, 128],
+      [0, 0, 128]
+    ],
+    "other_colors_weighting": [
+      [1.0, -0.3, -0.3, -0.3],
+      [-0.3, 1.0, 0.3, 0.3],
+      [0.3, 0.3, 1.0, 0.0],
+      [0.3, 0.3, 0.0, 1.0]
+    ],
+    "n_lines_per_color": [1050, 650, 2400, 1000],
+    "shape": "Circle",
+    "n_random_lines": 150,
+    "darkness": [0.22, 0.34, 0.32, 0.44],
+    "blur_rad": 4,
+    "group_orders": "1,1,1,2,3,4,1,2,3,4,1,2,3,4,2,3,4,4"
+  },
+  "paint": {
+    "x_output": 500
+  }
+}

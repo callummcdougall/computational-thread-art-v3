@@ -433,8 +433,9 @@ def build_through_pixels_dict(
 
                 # # Check if the reflection of this line is already in the dict
                 idx = pair_to_index(i0, i1, n_nodes)
-                reflection_idx = pair_to_index(n_nodes - i1, n_nodes - i0, n_nodes)
-                if t_pixels[reflection_idx].max() > 0:
+                reflection_idx = pair_to_index((n_nodes - i1) % n_nodes, (n_nodes - i0) % n_nodes, n_nodes)
+                # (only if hooks are evenly spaced, otherwise the mirror image of a node is not exactly a node)
+                if width_to_gap_ratio == 1.0 and t_pixels[reflection_idx].max() > 0:
                     y_reflected, x_reflected = t_pixels[reflection_idx]
                     pixels = t.stack([(y - y_reflected).flip(0), x_reflected.flip(0)])
 

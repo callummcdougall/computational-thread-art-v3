@@ -9,14 +9,12 @@ import time
 from collections import defaultdict
 from dataclasses import dataclass, field
 from pathlib import Path
-from tkinter import NO
 from typing import Generator, Literal
 
 import einops
 import numpy as np
 import plotly.express as px
 import torch as t
-from IPython.display import HTML, display
 from jaxtyping import Float
 from PIL import Image, ImageFilter
 from rich import print as rprint
@@ -25,6 +23,7 @@ from torch import Tensor
 from tqdm import tqdm
 from tqdm.notebook import tqdm_notebook
 
+from color_layers import split_colors
 from coordinates import build_through_pixels_dict, pair_to_index
 from misc import (
     get_color_hash,
@@ -32,7 +31,6 @@ from misc import (
     get_size_mb,
     global_random_seed,
     mask_ellipse,
-    palette_to_html,
 )
 
 t.classes.__path__ = []
@@ -53,8 +51,6 @@ class ThreadArtColorParams:
     darkness: float | list[float]
     blur_rad: int
     group_orders: str | int
-    mono_filenames: dict[str, str] = field(default_factory=dict)
-    palette_restriction: dict = field(default_factory=dict)
     d_coords: dict = field(default_factory=dict)
     # d_pixels: dict = field(default_factory=dict) # Replaced with `t_pixels`
     d_joined: dict = field(default_factory=dict)
@@ -71,6 +67,8 @@ class ThreadArtColorParams:
     # ^ if more than 1.0 then we take slightly larger jumps over pixels when drawing lines (t_pixels uses less memory)
     debug_through_pixels_dict: bool = False
     # ^ if True, we leave all the debug print statements e.g. tensor sizes, if false then we only print post init time
+    color_method: Literal["dither", "mix", "layers"] = "dither"
+    # ^ How to split the image between thread colors: "dither" is standard, see `color_layers.py` for the others
     mode: Literal["color", "monochrome", "monochrome-draw"] = "color"
     # ^ For black and white images (hacky)
     critical_fracs: tuple[float, float | None] = (0.02, None)
@@ -96,9 +94,8 @@ class ThreadArtColorParams:
     @classmethod
     def from_dict(cls, args_dict: dict) -> "ThreadArtColorParams":
         # Deal with monochrome case
-        if "monochrome" in args_dict.get("mode", "color"):
+        if "monochrome" in args_dict.get("mode", "color") and isinstance(args_dict["n_lines_per_color"], int):
             assert isinstance(args_dict["darkness"], float)
-            assert isinstance(args_dict["n_lines_per_color"], int)
             args_dict |= dict(
                 palette=[(255, 255, 255), (0, 0, 0)],
                 darkness=[0.0, args_dict["darkness"]],
@@ -158,6 +155,18 @@ class ThreadArtColorParams:
             group_orders_list = [int(i) - 1 for i in self.group_orders.split(",")]
         return group_orders_list
 
+    def get_group_slice(self, group_idx: int, n_lines: int) -> slice:
+        """
+        Which of a color's lines to draw in the group at this index, splitting as evenly as we can. Shared by the
+        images and instructions, so that they always agree (and no leftover lines get dropped).
+        """
+        color_idx = self.group_orders_list[group_idx]
+        n_groups = self.group_orders_list.count(color_idx)
+        n_before = self.group_orders_list[:group_idx].count(color_idx)
+        size, remainder = divmod(n_lines, n_groups)
+        start = size * n_before + min(n_before, remainder)
+        return slice(start, start + size + (n_before < remainder))
+
     def __repr__(self):
         for k, v in self.__dict__.items():
             if isinstance(v, Tensor):
@@ -165,10 +174,7 @@ class ThreadArtColorParams:
             elif isinstance(v, dict):
                 print(f"{k:>22} : dict of length {len(v)}")
             elif k == "palette":
-                s = f"<code>{'&nbsp;' * 13}palette : </code>" + palette_to_html(v.keys())
-                display(HTML(s))
-            elif k == "group_orders":
-                raise NotImplementedError()
+                print(f"{k:>22} : {v}")
             elif not (k.startswith("color")):
                 print(f"{k:>22} : {v}")
         return ""
@@ -201,16 +207,6 @@ class Img:
         self.imageRGB = t.tensor((base_image).convert(mode="RGB").getdata()).reshape((self.y, self.x, 3))
         self.imageBW = t.tensor((base_image).convert(mode="L").getdata()).reshape((self.y, self.x))
 
-        # Get the monochrome images (i.e. the ones we're using for specific colors)
-        if args.mono_filenames:
-            raise NotImplementedError()
-            # self.imagesMono = {}
-            # for color_name, filename in args.mono_filenames.items():
-            #     base_image_mono = Image.open(ROOT_PATH / f"images/{filename}").resize((self.x, self.y))
-            #     self.imagesMono[color_name] = (
-            #         t.tensor((base_image_mono).convert(mode="L").getdata()).reshape((self.y, self.x)) / 255
-            #     )
-
         # Process the importance weighting (we'll apply this to all images)
         self.w = None
         if args.w_filename:
@@ -218,32 +214,16 @@ class Img:
             base_image_w = Image.open(self.w_filename).resize((self.x, self.y))
             self.w = 1 - (t.tensor((base_image_w).convert(mode="L").getdata()).reshape((self.y, self.x)) / 255)
 
-        # if args.wneg_filename:
-        #     self.wneg_filename = "images/{}".format(args.wneg_filename)
-        #     base_image_wneg = Image.open(self.wneg_filename).resize((self.x, self.y))
-        #     self.wneg = 1 - (t.tensor((base_image_wneg).convert(mode="L").getdata()).reshape((self.y, self.x)) / 255)
-
-        self.w_restriction = None
-
-        if args.palette_restriction:
-            raise NotImplementedError()
-            # self.w_restriction_filename = ROOT_PATH / f"images/{args.palette_restriction['filename']}"
-            # base_image_w = Image.open(self.w_restriction_filename).resize((self.x, self.y))
-            # self._w_restriction = 1 - (
-            #     t.tensor((base_image_w).convert(mode="L").getdata()).reshape((self.y, self.x)) / 255
-            # )
-            # # Convert self.w_restriction into shape (palette, y, x) with 1 in the illegal colors & positions
-            # self.w_restriction = t.zeros((self.y, self.x, len(args.palette)))
-            # for (lower, upper), filter_fn in args.palette_restriction["filters"].items():
-            #     mask_to_apply_filter = (self._w_restriction >= lower) & (self._w_restriction <= upper)
-            #     for j, color_name in enumerate(self.palette.keys()):
-            #         if not filter_fn(color_name):
-            #             self.w_restriction[..., j][mask_to_apply_filter] = 1.0
-
         if self.args.mode == "color":
             # ! Dither the images
             # This does dithering by batch, i.e. it arranges the 3D image into 4D and vectorizes the operation
-            self.image_dithered, t_FS = self.FS_dither(self.pixels_per_batch, self.num_overlap_rows)
+            self.color_weights, t_FS = None, 0.0
+            if args.color_method == "dither":
+                self.image_dithered, t_FS = self.FS_dither(self.pixels_per_batch, self.num_overlap_rows)
+            else:
+                weights = split_colors(self.imageRGB, args.palette, args.color_method)
+                self.color_weights = dict(zip(args.palette, weights))
+                self.image_dithered = sum(w[..., None] * t.tensor(c) for c, w in self.color_weights.items())
 
             # ! Create the mono images dict
             # Note, most colors will come from dithering `self.imageRGB`, but we also support some mono images coming from
@@ -260,20 +240,13 @@ class Img:
     # Performs FS-dithering with progress bar, returns the output (called in __init__)
     def FS_dither(
         self,
-        pixels_per_batch: int | None,
+        pixels_per_batch: int,
         num_overlap_rows: int,
     ) -> tuple[Float[Tensor, " y x 3"], float]:
         t_FS = time.time()
 
         image_dithered: Float[Tensor, " y x 3"] = self.imageRGB.clone().float()
         y, x = image_dithered.shape[:2]
-
-        image_palette_restriction = None
-
-        if pixels_per_batch is None:
-            if self.w_restriction is not None:
-                image_palette_restriction = self.w_restriction.unsqueeze(-2)
-            return self.FS_dither_batch(image_dithered.unsqueeze(-2), image_palette_restriction)
 
         num_batches = math.ceil(y / pixels_per_batch)
         rows_to_extend_by = num_batches - (y % num_batches)
@@ -294,33 +267,7 @@ class Img:
         )
         image_dithered = t.concat([end_of_each_batch, image_dithered], dim=0)
 
-        # # Plot slice images, to check that this is working correctly
-        # for batch_no in range(image_dithered.size(2)):
-        #     i = image_dithered[:, :, batch_no, :]
-        #     px.imshow(i).show()
-
-        # If we're using a palette restriction in certain regions, define that
-        if self.w_restriction is not None:
-            image_palette_restriction = einops.rearrange(
-                t.concat(
-                    [
-                        self.w_restriction,
-                        t.zeros(rows_to_extend_by, self.x, len(self.args.palette)),
-                    ]
-                ),
-                "(batch y) x palette -> y x palette batch",
-                batch=num_batches,
-            )
-            end_of_each_batch = t.concat(
-                [
-                    t.zeros(num_overlap_rows, x, len(self.args.palette), 1),
-                    image_palette_restriction[-num_overlap_rows:, :, :, :-1],
-                ],
-                dim=-1,
-            )
-            image_palette_restriction = t.concat([end_of_each_batch, image_palette_restriction], dim=0)
-
-        image_dithered, t_FS_inner = self.FS_dither_batch(image_dithered, image_palette_restriction)
+        image_dithered, t_FS_inner = self.FS_dither_batch(image_dithered)
 
         image_dithered = einops.rearrange(
             image_dithered[num_overlap_rows - 1 : -1],
@@ -335,7 +282,6 @@ class Img:
     def FS_dither_batch(
         self,
         image_dithered: Float[Tensor, "y x batch 3"],
-        image_palette_restriction: Float[Tensor, "y x palette batch"] | None,
     ) -> tuple[Tensor, float]:
         # Define the constants we'll multiply with when "shifting the errors" in dithering
         AB = t.tensor([3, 5]) / 16
@@ -372,10 +318,6 @@ class Img:
             for x_ in range(1, self.x - 1):
                 old_color = row[x_]  # [batch 3]
                 color_diffs = (palette_sq - old_color).pow(2).sum(dim=-1)  # [colors batch]
-                if (
-                    image_palette_restriction is not None
-                ):  # restrict palette by adding large number to diffs of certain colors
-                    color_diffs += image_palette_restriction[y_, x_] * 1e6
                 color = palette[color_diffs.argmin(dim=0)]
                 color_diff = old_color - color
                 row[x_] = color
@@ -470,7 +412,10 @@ class Img:
             for color_tuple in self.args.palette:
                 # Case 1: color doesn't have its own dedicated monoImage
                 # if color_name not in self.imagesMono:
-                mono_image = (get_img_hash(self.image_dithered) == get_color_hash(t.tensor(color_tuple))).int()
+                if self.color_weights is not None:
+                    mono_image = self.color_weights[color_tuple]
+                else:
+                    mono_image = (get_img_hash(self.image_dithered) == get_color_hash(t.tensor(color_tuple))).int()
                 d_mono_images_pre[color_tuple] = mono_image
                 d_histogram[color_tuple] = mono_image.sum() / mono_image.numel()
                 # else:
@@ -512,7 +457,7 @@ class Img:
         darkest_idx = [
             i
             for i, color_tuple in enumerate(self.args.palette)
-            if sum(color_tuple) == max([sum(cv) for cv in self.args.palette])
+            if sum(color_tuple) == min([sum(cv) for cv in self.args.palette])
         ][0]
         n_lines_per_color[darkest_idx] += n_lines_total - sum(n_lines_per_color)
 
@@ -642,27 +587,13 @@ class Img:
         # then we apply a probabilistic filter to lines of length between 20 and 20 * 2 = 40. This gives us a smooth
         # gradient of lines from length 20 to 30, rather than a bunch of lines at 20 creating a radial effect. Note that
         # we deal with clockwise and anticlockwise differently, because they have different thresholds.
-        if critical_frac_penalty_power_decay is not None:
+        # This only applies to circles (rectangles just use the hard limits in `d_joined`).
+        if critical_frac_penalty_power_decay is not None and self.args.shape == "Ellipse":
             assert critical_frac_penalty_power_decay > 0.0, "Power decay penalty must be in (0, 1] range"
 
-            if self.args.shape == "Rectangle":
-                raise NotImplementedError()
-                # n_nodes_on_adj_side = nodes_per_side_list[(i_side + 1) % 4]
-                # ac_corner = starting_idx_list[(i_side + 1) % 4]  # node at the corner anticlockwise to `i`
-                # c_corner = starting_idx_list[i_side]  # node at the corner clockwise to `i`
-                # assert c_corner <= i < (ac_corner or n4), f"Error: {c_corner=}, {i=}, {ac_corner=}"
-
-                # banned_anticlockwise = range(
-                #     ac_corner, ac_corner + min(n_nodes_on_adj_side, int((ac_corner - i) * critical_fracs[i % 2]))
-                # )
-                # banned_clockwise = range(
-                #     c_corner - min(n_nodes_on_adj_side, int((i - c_corner) * critical_fracs[1 - i % 2])), c_corner
-                # )
-                # d_joined[i] = sorted(set(d_joined[i]) - set(banned_anticlockwise) - set(banned_clockwise))
-            else:
-                critical_frac_ac, critical_frac_c = critical_fracs[::-1] if i % 2 == 1 else critical_fracs
-                diff_angles_ac = (j_choices - i) % n_nodes / n_nodes  # in range [critical_frac_ac, 1]
-                diff_angles_c = (i - j_choices) % n_nodes / n_nodes  # in range [critical_frac_c, 1]
+            critical_frac_ac, critical_frac_c = critical_fracs[::-1] if i % 2 == 1 else critical_fracs
+            diff_angles_ac = (j_choices - i) % n_nodes / n_nodes  # in range [critical_frac_ac, 1]
+            diff_angles_c = (i - j_choices) % n_nodes / n_nodes  # in range [critical_frac_c, 1]
 
             assert diff_angles_ac.min() >= critical_frac_ac, f"Error: {diff_angles_ac.min()} < {critical_frac_ac}"
             assert diff_angles_c.min() >= critical_frac_c, f"Error: {diff_angles_c.min()} < {critical_frac_c}"
@@ -714,7 +645,7 @@ class Img:
         """
         t0 = time.time()
         if not self.save_dir.exists():
-            self.save_dir.mkdir()
+            self.save_dir.mkdir(parents=True)
 
         # if fraction != (0, 1), it means you're not plotting all the lines, only a subset of them - useful to see how many lines are actually needed to make the image look good
         # precise syntax: fraction = (a, b) means you're plotting between the a and bth lines, e.g. (0, 0.5) means the best half
@@ -746,14 +677,8 @@ class Img:
                 bg_color=html_bg_color,
                 color_names=html_color_names,
             )
-            with open(f"outputs/{self.args.name}/{self.args.name}.html", "w") as f:
+            with open(self.save_dir / f"{self.save_dir.name}.html", "w") as f:
                 f.write(html)
-
-        # # Possibly sub a color for a different one
-        # color_dict = {k: v for k, v in self.palette.items()}
-        # for k, v in color_substitution.items():
-        #     assert k in color_dict, f"Color {k} not in palette."
-        #     color_dict[k] = v
 
         # Get progress bar stuff
         progress_bar = tqdm_notebook(
@@ -809,11 +734,7 @@ class Img:
                 lines = line_dict[color_tuple]
                 context.set_source_rgb(*[c / 255 for c in color_tuple])
 
-                n_groups = len([j for j in self.args.group_orders_list if j == i])
-                group_order = len([j for j in self.args.group_orders_list[:i_idx] if j == i])
-
-                n = int(len(lines) / n_groups)
-                lines_to_draw = lines[::-1][n * group_order : n * (group_order + 1)]
+                lines_to_draw = lines[::-1][self.args.get_group_slice(i_idx, len(lines))]
 
                 current_node = -1
 
@@ -897,19 +818,7 @@ class Img:
             color_tuple = list(line_dict.keys())[i]
             lines = line_dict[color_tuple]
 
-            # Count occurrences of this group in total and so far
-            total_occurrences = self.args.group_orders_list.count(i)
-            current_occurrence = self.args.group_orders_list[: i_idx + 1].count(i)
-
-            # Calculate lines per occurrence, ensuring all lines are used
-            base_lines_per_group = len(lines) // total_occurrences
-            remainder = len(lines) % total_occurrences
-
-            # Calculate start and end indices for this occurrence
-            start_idx = (base_lines_per_group * (current_occurrence - 1)) + min(current_occurrence - 1, remainder)
-            end_idx = (base_lines_per_group * current_occurrence) + min(current_occurrence, remainder)
-
-            lines_to_draw = lines[::-1][start_idx:end_idx]  # Keep the reversal as requested
+            lines_to_draw = lines[::-1][self.args.get_group_slice(i_idx, len(lines))]  # Keep the reversal as requested
 
             for line in lines_to_draw:
                 ordered_lines.append(list(line))
@@ -924,15 +833,8 @@ class Img:
         # Calculate lines per slice
         slice_line_counts = {}
         for i_idx, i in enumerate(self.args.group_orders_list):
-            # Same calculation as above to determine how many lines are in this slice
-            total_occurrences = self.args.group_orders_list.count(i)
-            current_occurrence = self.args.group_orders_list[: i_idx + 1].count(i)
-
-            base_lines_per_group = len(line_dict[list(line_dict.keys())[i]]) // total_occurrences
-            remainder = len(line_dict[list(line_dict.keys())[i]]) % total_occurrences
-
-            lines_in_slice = base_lines_per_group + (1 if current_occurrence <= remainder else 0)
-            slice_line_counts[i_idx] = lines_in_slice
+            group_slice = self.args.get_group_slice(i_idx, len(line_dict[list(line_dict.keys())[i]]))
+            slice_line_counts[i_idx] = group_slice.stop - group_slice.start
 
         # Convert colors to strings for display
         color_strings = [str(list(line_dict.keys())[i]) for i in range(len(line_dict))]

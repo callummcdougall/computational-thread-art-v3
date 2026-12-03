@@ -1,0 +1,26 @@
+{
+  "kind": "thread",
+  "args": {
+    "n_nodes": 320,
+    "blur_rad": 4,
+    "critical_fracs": [0.18, 0.07],
+    "critical_frac_penalty_power_decay": 0.3,
+    "width_to_gap_ratio": 0.6666666666666666,
+    "x": 1500,
+    "filename": "tigereye.jpg",
+    "w_filename": null,
+    "palette": [
+      [255, 255, 255],
+      [250, 130, 0],
+      [0, 0, 0]
+    ],
+    "n_lines_per_color": [3200, 2200, 4800],
+    "shape": "Rectangle",
+    "n_random_lines": 150,
+    "darkness": [0.19, 0.21, 0.21],
+    "group_orders": "1,2,3,1,2,3"
+  },
+  "paint": {
+    "x_output": 800
+  }
+}

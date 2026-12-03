@@ -1,0 +1,27 @@
+{
+  "kind": "thread",
+  "args": {
+    "x": 600,
+    "n_nodes": 288,
+    "filename": "logo.png",
+    "w_filename": null,
+    "palette": [
+      [255, 255, 255],
+      [0, 0, 0]
+    ],
+    "n_lines_per_color": [1, 2000],
+    "shape": "Ellipse",
+    "n_random_lines": 120,
+    "darkness": [0.0, 0.1],
+    "blur_rad": 4,
+    "group_orders": "1,2",
+    "mode": "monochrome",
+    "critical_fracs": [0.0347, 0.0347]
+  },
+  "paint": {
+    "line_width_multiplier": 1.1,
+    "html_bg_color": [255, 255, 255],
+    "inner_background_color": [255, 255, 255],
+    "background_color": [255, 255, 255]
+  }
+}

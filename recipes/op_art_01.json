@@ -1,0 +1,23 @@
+{
+  "kind": "thread",
+  "args": {
+    "x": 1000,
+    "n_nodes": 288,
+    "filename": "op.jpg",
+    "w_filename": null,
+    "palette": [
+      [255, 255, 255],
+      [0, 0, 0]
+    ],
+    "n_lines_per_color": [4000, 5000],
+    "shape": "Ellipse",
+    "n_random_lines": 120,
+    "darkness": [0.08, 0.08],
+    "blur_rad": 4,
+    "group_orders": "1,2,1,2,1,2",
+    "mode": "monochrome",
+    "critical_fracs": [0.15, 0.08],
+    "critical_frac_penalty_power_decay": 0.3
+  },
+  "paint": {}
+}

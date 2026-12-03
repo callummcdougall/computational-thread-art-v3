@@ -1,0 +1,26 @@
+{
+  "kind": "drawing",
+  "target": {
+    "image_path": "images/butterfly_mid.png",
+    "weight_image_path": null,
+    "palette": [
+      [0, 0, 0]
+    ],
+    "x": 800,
+    "output_x": 1800,
+    "blur_rad": 2
+  },
+  "shape": {
+    "shape_type": "HEX",
+    "size_range": [0.06, 0.3]
+  },
+  "drawing": {
+    "n_shapes": 2800,
+    "n_random": 250,
+    "darkness": 0.25,
+    "negative_penalty": 0.0,
+    "outer_bound": null,
+    "inner_bound": null
+  },
+  "create": {}
+}

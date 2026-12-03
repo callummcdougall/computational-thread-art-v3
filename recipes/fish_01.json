@@ -1,0 +1,34 @@
+{
+  "kind": "thread",
+  "args": {
+    "n_nodes": 420,
+    "blur_rad": 4,
+    "critical_fracs": [0.14, 0.07],
+    "critical_frac_penalty_power_decay": null,
+    "width_to_gap_ratio": 0.6666666666666666,
+    "x": 1500,
+    "filename": "fish.jpg",
+    "w_filename": "fish_w.jpg",
+    "palette": [
+      [255, 255, 255],
+      [255, 100, 0],
+      [50, 150, 220],
+      [0, 0, 0]
+    ],
+    "n_lines_per_color": [400, 1900, 2700, 4000],
+    "other_colors_weighting": [
+      [1.0, 0.0, 0.0, 0.0],
+      [0.0, 1.0, 0.0, 0.0],
+      [-0.15, 0.0, 1.0, 0.0],
+      [-0.1, 0.0, 0.0, 1.0]
+    ],
+    "shape": "Rectangle",
+    "n_random_lines": 200,
+    "darkness": [0.28, 0.24, 0.28, 0.25],
+    "group_orders": "1,1,2,2,3,4,1,2,3,4,4"
+  },
+  "paint": {
+    "x_output": 900,
+    "html_x": 1000
+  }
+}

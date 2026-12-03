@@ -1,0 +1,28 @@
+{
+  "kind": "thread",
+  "args": {
+    "x": 1450,
+    "n_nodes": 360,
+    "filename": "moonlight4.png",
+    "w_filename": "moonlight_w2.png",
+    "palette": [
+      [255, 255, 255],
+      [0, 0, 100],
+      [0, 0, 0]
+    ],
+    "other_colors_weighting": [
+      [1.0, 0.0, 0.0],
+      [-0.8, 1.0, 0.0],
+      [-0.5, 0.0, 1.0]
+    ],
+    "n_lines_per_color": [1450, 800, 4100],
+    "shape": "Circle",
+    "n_random_lines": 150,
+    "darkness": [0.185, 0.25, 0.29],
+    "blur_rad": 4,
+    "group_orders": "1,1,2,2,3,1,1,2,3,1,2,3,2,3,3"
+  },
+  "paint": {
+    "x_output": 700
+  }
+}

@@ -1,0 +1,26 @@
+{
+  "kind": "thread",
+  "args": {
+    "x": 1500,
+    "n_nodes": 500,
+    "filename": "mona-lisa.jpg",
+    "w_filename": "mona-lisa-w2.jpg",
+    "palette": [
+      [255, 255, 255],
+      [230, 200, 80],
+      [0, 50, 200],
+      [0, 110, 50],
+      [100, 40, 0],
+      [0, 0, 0]
+    ],
+    "n_lines_per_color": [750, 2400, 2100, 1400, 2800, 1700],
+    "shape": "Circle",
+    "n_random_lines": 150,
+    "darkness": 0.25,
+    "blur_rad": 3,
+    "group_orders": "1,2,3,4,2,3,4,5,6,1,2,3,3,4,4,5,5,6,6"
+  },
+  "paint": {
+    "x_output": 900
+  }
+}

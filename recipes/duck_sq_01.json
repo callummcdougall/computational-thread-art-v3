@@ -1,0 +1,37 @@
+{
+  "kind": "thread",
+  "args": {
+    "n_nodes": 320,
+    "blur_rad": 4,
+    "critical_fracs": [0.18, 0.07],
+    "critical_frac_penalty_power_decay": 0.3,
+    "width_to_gap_ratio": 0.6666666666666666,
+    "x": 800,
+    "filename": "duck_sq.jpg",
+    "w_filename": "duck_sq_w.jpg",
+    "palette": [
+      [255, 255, 255],
+      [255, 255, 0],
+      [255, 0, 0],
+      [0, 0, 0]
+    ],
+    "n_lines_per_color": [900, 1000, 450, 4500],
+    "shape": "Ellipse",
+    "n_random_lines": 120,
+    "darkness": [0.12, 0.1, 0.13, 0.12],
+    "other_colors_weighting": [
+      [1.0, 0.0, 0.0, 0.0],
+      [-0.1, 1.0, 0.0, 0.0],
+      [-0.1, 0.0, 1.0, 0.0],
+      [-0.3, 0.0, 0.0, 1.0]
+    ],
+    "group_orders": "1,1,2,3,4,1,2,3,4,4"
+  },
+  "paint": {
+    "show_individual_colors": true,
+    "x_output": 750,
+    "html_x": 750,
+    "html_line_width_multiplier": 0.9,
+    "html_color_names": ["white", "yellow", "red", "black"]
+  }
+}

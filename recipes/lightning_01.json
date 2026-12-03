@@ -1,0 +1,24 @@
+{
+  "kind": "thread",
+  "args": {
+    "x": 700,
+    "n_nodes": 500,
+    "filename": "lightning.jpg",
+    "w_filename": null,
+    "palette": [
+      [255, 255, 255],
+      [110, 255, 255],
+      [0, 0, 80],
+      [0, 0, 0]
+    ],
+    "n_lines_per_color": [2400, 1800, 8000, 5000],
+    "shape": "Rectangle",
+    "n_random_lines": 150,
+    "darkness": 0.14,
+    "blur_rad": 3,
+    "group_orders": "1,1,1,2,2,2,3,4,1,1,2,2,3,4,1,2,3,4,4"
+  },
+  "paint": {
+    "x_output": 600
+  }
+}

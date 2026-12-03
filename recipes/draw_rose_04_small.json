@@ -1,0 +1,32 @@
+{
+  "kind": "drawing",
+  "target": {
+    "image_path": "images/rose_4c.jpg",
+    "weight_image_path": null,
+    "palette": [
+      [255, 0, 0],
+      [0, 0, 0]
+    ],
+    "x": 800,
+    "output_x": 1200,
+    "blur_rad": 2
+  },
+  "shape": {
+    "line_type": "BEZIER",
+    "size_range": [0.1, 0.5],
+    "endpoint_angle_range": [0.3141592653589793, 2.5132741228718345],
+    "bezier_end_angle_range": [-2.5132741228718345, 2.5132741228718345]
+  },
+  "drawing": {
+    "n_shapes": [140, 480],
+    "n_random": 700,
+    "darkness": [0.7, 0.35],
+    "negative_penalty": 0.0,
+    "zoom_fractions": [0.1, 0.1],
+    "outer_bound": 0.0,
+    "inner_bound": 0.06666666666666667
+  },
+  "create": {
+    "use_borders": true
+  }
+}

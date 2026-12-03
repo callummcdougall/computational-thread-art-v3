@@ -1,0 +1,28 @@
+{
+  "kind": "thread",
+  "args": {
+    "n_nodes": 420,
+    "blur_rad": 4,
+    "critical_fracs": [0.14, 0.07],
+    "critical_frac_penalty_power_decay": null,
+    "width_to_gap_ratio": 0.6666666666666666,
+    "x": 1400,
+    "filename": "snake.png",
+    "w_filename": "snake_w2.png",
+    "palette": [
+      [255, 255, 255],
+      [255, 255, 0],
+      [255, 0, 0],
+      [0, 0, 0]
+    ],
+    "n_lines_per_color": [1300, 1200, 1200, 8000],
+    "n_random_lines": 150,
+    "shape": "Rectangle",
+    "darkness": [0.12, 0.1, 0.12, 0.14],
+    "group_orders": "1,1,2,2,3,3,4,1,2,3,4,4"
+  },
+  "paint": {
+    "x_output": 900,
+    "html_x": 1100
+  }
+}

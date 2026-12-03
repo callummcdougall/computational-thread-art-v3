@@ -1,0 +1,26 @@
+{
+  "kind": "thread",
+  "args": {
+    "n_nodes": 400,
+    "blur_rad": 4,
+    "critical_fracs": [0.18, 0.07],
+    "critical_frac_penalty_power_decay": 0.3,
+    "width_to_gap_ratio": 0.6666666666666666,
+    "x": 1024,
+    "filename": "earth_v3.jpg",
+    "w_filename": "earth_w3.jpg",
+    "palette": [
+      [255, 255, 255],
+      [0, 150, 0],
+      [0, 100, 255],
+      [150, 65, 0],
+      [0, 0, 0]
+    ],
+    "n_lines_per_color": [300, 350, 850, 900, 3600],
+    "shape": "Ellipse",
+    "n_random_lines": 250,
+    "darkness": [0.2, 0.15, 0.2, 0.13, 0.22],
+    "group_orders": "1,2,2,3,3,4,4,5,2,3,4,5"
+  },
+  "paint": {}
+}

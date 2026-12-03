@@ -334,7 +334,7 @@ class Shape:
                 shape_start_coords = start_coords
 
             # Get the actual coordinates for this shape (interpolating with step size of 1)
-            coords_uncropped, _, end_dir = self.draw_curve(
+            coords_uncropped, end_dir = self.draw_curve(
                 shape_start_coords, start_dir, canvas_y=canvas_y, canvas_x=canvas_x, **params
             )
             interpolated_coords = coords_uncropped.interpolate_points()
@@ -368,7 +368,7 @@ class Shape:
         end_coords: Float[Arr, "2"] | None = None,
         **kwargs,
     ) -> tuple[
-        Union[BezierCurve, Circle, PiecewiseLinear], Int[Arr, "2 n_pixels"], Float[Arr, "2"]
+        Union[BezierCurve, Circle, PiecewiseLinear], Float[Arr, "2"]
     ]:
         """
         Draw arc, Bezier curve, or shape and return interpolated pixel coordinates.
@@ -385,7 +385,6 @@ class Shape:
 
         Returns:
             coords: (2, num_pixels) array of float coordinates OR BezierCurve object
-            pixels: (2, num_pixels) array of integer (y, x) coordinates
             final_dir: (2,) array with final normalized (y, x) direction
         """
         # We start by getting 3 things:
@@ -473,7 +472,7 @@ class Shape:
 
             # Create PiecewiseLinear object for straight line & end direction
             coords = PiecewiseLinear(coords=np.column_stack([start_coords, end_coords]))
-            final_dir = start_dir
+            final_dir = end_coords - start_coords
 
         elif self.line_type == LineType.BEZIER:
             assert set(kwargs.keys()) == {"start_strength", "end_strength", "end_dir"}
@@ -504,15 +503,9 @@ class Shape:
         else:
             raise ValueError(f"Invalid line type: {self.line_type}")
 
-        # For all shape types, we need to interpolate points for pixel generation
-        coords_interpolated = coords.interpolate_points()
-
-        # Round to pixels and normalize final direction
-        pixels = np.round(coords_interpolated).astype(int)
-        pixels = np.unique(pixels, axis=1)
         final_dir = final_dir / np.linalg.norm(final_dir)
 
-        return coords, pixels, final_dir
+        return coords, final_dir
 
 
 @dataclass
@@ -541,7 +534,11 @@ class TargetImage:
             assert len(set(i.size for i in image.values())) == 1, (
                 "All images must have the same size"
             )
-            width, height = image.values()[0].size
+            width, height = next(iter(image.values())).size
+
+        # Get dimensions (for target and output images)
+        self.y = int(self.x * height / width)
+        self.output_sf = self.output_x / self.x
 
         # Optionally load in (and turn to an array) the weight image
         self.weight_image = None
@@ -550,10 +547,6 @@ class TargetImage:
             self.weight_image = (
                 np.asarray(weight_image.resize((self.x, self.y))).astype(np.float32) / 255
             )
-
-        # Get dimensions (for target and output images)
-        self.y = int(self.x * height / width)
-        self.output_sf = self.output_x / self.x
 
         # Optionally perform dithering, and get `self.image_dict` for use in `Drawing`
         if len(self.palette) == 1:
@@ -668,6 +661,7 @@ class Drawing:
         )
 
         # Create dicts to store coords for each color
+        images = {}
         all_coords = {}
         all_start_end_positions = {}  # TODO - this is redundant if I can get start/end posns/dirs from `coords`?
 
@@ -677,7 +671,8 @@ class Drawing:
             if n_shapes == 0:
                 continue
 
-            image = self.target.image_dict[color]
+            # Copy, so that running this twice gives the same result
+            image = images[color] = self.target.image_dict[color].copy()
             color_string = get_color_string(color)
             all_coords[color_string] = []
 
@@ -687,7 +682,7 @@ class Drawing:
                 blurred_image = blur_image(image, rad=5, mode="linear")
                 pixels_are_dark = blurred_image > 0.8 * blurred_image.max()
                 pixels_mesh = np.stack(
-                    np.meshgrid(np.arange(self.target.y), np.arange(self.target.x)), axis=-1
+                    np.meshgrid(np.arange(self.target.y), np.arange(self.target.x), indexing="ij"), axis=-1
                 )
                 pixel_distances_from_border = np.stack(
                     [
@@ -716,7 +711,7 @@ class Drawing:
             # Get the n normal shapes
             for step in tqdm.tqdm(range(n_shapes), desc=f"Drawing {color_string}"):
                 best_coords, best_coords_uncropped, best_end_dir = self.get_best_shape(
-                    image, start_dir=current_dir, start_coords=current_coords
+                    image, start_dir=current_dir, start_coords=current_coords, darkness=darkness
                 )
 
                 # Subtract it from the target image, and write it to the canvas
@@ -786,16 +781,15 @@ class Drawing:
             zoom_pixels_y = int(self.target.y * self.zoom_fractions[0])
             zoom_pixels_x = int(self.target.x * self.zoom_fractions[1])
             offset = np.array([zoom_pixels_y, zoom_pixels_x])
-            for color in self.target.palette:
+            for color in images:
                 color_string = get_color_string(color)
                 # Offset coords
-                for shape in all_coords[color_string]:
-                    shape = shape.offset(offset)
-                all_start_end_positions[color_string]["start_coords"] += offset
-                all_start_end_positions[color_string]["end_coords"] += offset
+                all_coords[color_string] = [shape.offset(offset) for shape in all_coords[color_string]]
+                for key in ["start_coords", "end_coords"]:
+                    all_start_end_positions[color_string][key] = all_start_end_positions[color_string][key] + offset
                 # Pad image with zeros
-                self.target.image_dict[color] = np.pad(
-                    self.target.image_dict[color],
+                images[color] = np.pad(
+                    images[color],
                     ((zoom_pixels_y, zoom_pixels_y), (zoom_pixels_x, zoom_pixels_x)),
                     mode="constant",
                     constant_values=0,
@@ -811,8 +805,12 @@ class Drawing:
         # which we choose to be as close to the border as possible
         border_lengths = {}
         if use_borders:
-            for color_string, coords in all_coords.items():
-                image = self.target.image_dict[color]
+            for color, darkness in zip(self.target.palette, self.darkness):
+                if color not in images:
+                    continue
+                image = images[color]
+                color_string = get_color_string(color)
+                coords = all_coords[color_string]
 
                 # Get start shape: starting from the starting position but moving backwards, to the closest border
                 best_coords_start, _, _ = self.get_best_shape(
@@ -823,6 +821,7 @@ class Drawing:
                         all_start_end_positions[color_string]["start_coords"], target_y, target_x
                     )[1],
                     use_bounds=False,
+                    darkness=darkness,
                 )
 
                 # Handle the start shape coordinates (Bezier curves need to be reversed)
@@ -841,6 +840,7 @@ class Drawing:
                         all_start_end_positions[color_string]["end_coords"], target_y, target_x
                     )[1],
                     use_bounds=False,
+                    darkness=darkness,
                 )
 
                 # Handle the end shape coordinates
@@ -927,6 +927,7 @@ class Drawing:
         start_coords: Float[Arr, "2"],
         end_coords: Float[Arr, "2"] | None = None,
         use_bounds: bool = True,
+        darkness: float = 0.0,
     ) -> tuple[
         Union[BezierCurve, Circle, PiecewiseLinear], Float[Arr, "2 n_pixels"], Float[Arr, "2"]
     ]:
@@ -989,7 +990,7 @@ class Drawing:
         # Apply negative penalty and weighting
         if self.negative_penalty > 0.0:
             # pixel_values[pixel_values < 0.0] *= 1 + self.negative_penalty
-            pixel_values -= self.negative_penalty * np.maximum(0.0, self.darkness - pixel_values)
+            pixel_values -= self.negative_penalty * np.maximum(0.0, darkness - pixel_values)
 
         if self.target.weight_image is not None:
             pixel_weights = self.target.weight_image[pixels[:, 0], pixels[:, 1]]  # (n_rand, n_pix)
@@ -1023,8 +1024,7 @@ class Drawing:
 
         output_x = self.target.output_x
         output_y = int(output_x * target_y / target_x)
-        output_sf = self.target.x / target_x
-        # output_sf = output_x / target_x
+        output_sf = output_x / target_x
 
         size = np.array([target_y, target_x]) - 1
         bounding_min = np.array([bounding_y[0], bounding_x[0]])
@@ -1045,7 +1045,7 @@ class Drawing:
                 coords = coords[: int(len(coords) * fraction)].copy()
 
             for shape in coords:
-                scaled_shape = shape.scale(output_sf)
+                scaled_shape = shape.offset(-size * bounding_min).scale(output_sf)
                 if isinstance(shape, BezierCurve):
                     svg_lines.append(
                         f'<path d="{scaled_shape.to_svg_path()}" stroke="{color_string}" fill="none"/>'
@@ -1073,8 +1073,7 @@ class Drawing:
 
                     # For canvas drawing, interpolate points and draw circle
                     num_steps = 1 + max(1, int(2 * np.pi * scaled_shape.radius))
-                    circle_points = shape.interpolate_points(num_steps)
-                    circle_points = output_sf * (circle_points - (size * bounding_min)[:, None])
+                    circle_points = scaled_shape.interpolate_points(num_steps)
 
                     # Draw circle segments on canvas
                     for i in range(circle_points.shape[1] - 1):
@@ -1083,23 +1082,12 @@ class Drawing:
                         draw.line([(x0, y0), (x1, y1)], fill=color_string, width=1)
 
                 elif isinstance(shape, PiecewiseLinear):
-                    # Scale and offset the piecewise linear shape
-                    # scaled_coords = output_sf * (shape.coords - (size * bounding_min)[:, None])
-                    scaled_coords = output_sf * shape.coords
-
-                    # Add SVG path element
-                    scaled_shape = PiecewiseLinear(coords=scaled_coords)
                     svg_lines.append(
                         f'<path d="{scaled_shape.to_svg_path()}" stroke="{color_string}" fill="none"/>'
                     )
 
                     # For canvas drawing, interpolate points and draw line segments
-                    total_length = 0
-                    for i in range(scaled_coords.shape[1] - 1):
-                        total_length += np.linalg.norm(
-                            scaled_coords[:, i + 1] - scaled_coords[:, i]
-                        )
-                    num_steps = 1 + max(1, int(total_length))
+                    num_steps = 1 + max(1, int(scaled_shape.line_length))
                     line_points = scaled_shape.interpolate_points(num_steps)
 
                     # Draw line segments on canvas
@@ -1135,7 +1123,7 @@ class Drawing:
             if all_shape_points:
                 # Concatenate all shape points
                 all_points = np.concatenate(all_shape_points, axis=0)
-                all_coords_rescaled[color_string] = all_points / output_size.max()
+                all_coords_rescaled[color_string] = (all_points - size * bounding_min) * output_sf / output_size.max()
             else:
                 all_coords_rescaled[color_string] = np.empty((0, 2))
 
@@ -1195,17 +1183,6 @@ def get_color_string(color: tuple[int, int, int]):
         raise ValueError(f"Color {color} not found in color string")
 
     return color_string
-
-
-def return_to_origin(
-    x: float,
-    y: float,
-    side: int,  # 0 = right, moving anticlockwise
-    include_start: bool = True,
-) -> list[tuple[float, float]]:
-    """Returns a list of (y, x) tuples which traces a path back to the origin."""
-    path = [(x, y), (x, 0) if side % 2 == 0 else (0, y), (0, 0)]
-    return path if include_start else path[1:]
 
 
 def mask_coords(
@@ -1386,282 +1363,6 @@ def _get_min_max_coords(
     return min_dim_0, min_dim_1, max_dim_0, max_dim_1
 
 
-def make_gcode(
-    all_coords: dict[str, Int[Arr, "n_coords 2"]],
-    image_bounding_box: tuple[float, float],  # area we want to place `all_coords` within
-    gcode_bounding_box: tuple[float, float],  # drawing area for gcode
-    border_lengths: dict[
-        str, tuple[int, int]
-    ],  # amount of pixels we draw with pen-up from start & end of each colour
-    margin: float = 0.0,
-    tiling: tuple[int, int] = (1, 1),
-    speed: int = 10_000,
-    plot_gcode: bool = False,
-    rotate: bool = False,
-    pen_height: int = 450,
-    use_borders: bool = False,
-    demo: bool = False,  # turn this on and we only print the first 1000 lines, with all pen up & half speed
-) -> dict[str, list[str]]:
-    """
-    Generates G-code for multiple different copies of the image.
-    """
-    gcode_all = defaultdict(list)
-    times_all = defaultdict(list)
-
-    # We assume bounding box has been zeroed
-    gcode_bounding_box = [(0.0, 0.0), gcode_bounding_box]
-    (x0, y0), (x1, y1) = gcode_bounding_box
-
-    # Start by changing (y, x) representations to (x, y)
-    all_coords = {k: v[:, ::-1] for k, v in all_coords.items()}
-    image_bounding_box = tuple(image_bounding_box)[::-1]
-
-    # Optionally rotate (we do this if the bounding box aspect ratio makes this favourable)
-    if rotate:
-        for color, coords in all_coords.items():
-            all_coords[color] = np.array([coords[:, 1], image_bounding_box[0] - coords[:, 0]]).T
-        image_bounding_box = tuple(image_bounding_box)[::-1]
-    else:
-        for color, coords in all_coords.items():
-            all_coords[color] = np.array([coords[:, 0], image_bounding_box[1] - coords[:, 1]]).T
-
-    # After the flipping and optional rotations, check our bounds are still valid
-    all_coords_max = np.max(np.stack([v.max(axis=0) for v in all_coords.values()]), axis=0)
-    assert np.all(all_coords_max <= image_bounding_box), (
-        f"Out of bounds: {all_coords_max} > {image_bounding_box}"
-    )
-
-    for x_iter in range(tiling[0]):
-        for y_iter in range(tiling[1]):
-            print(f"{x_iter}, {y_iter}")
-            _x0 = x0 + (x1 - x0) * x_iter / tiling[0]
-            _y0 = y0 + (y1 - y0) * y_iter / tiling[1]
-            _x1 = x0 + (x1 - x0) * (x_iter + 1) / tiling[0]
-            _y1 = y0 + (y1 - y0) * (y_iter + 1) / tiling[1]
-            _bounding_box = ((_x0, _y0), (_x1 - margin, _y1 - margin))
-
-            gcode, times = make_gcode_single(
-                all_coords,
-                image_bounding_box=image_bounding_box,
-                gcode_bounding_box=_bounding_box,
-                border_lengths=border_lengths,
-                speed=speed,
-                pen_height=pen_height,
-            )
-            for k in ["bounding_box"] + list(all_coords.keys()):
-                gcode_all[k].extend(gcode[k])
-                times_all[k].append(times[k])
-
-    print()
-    for color, times in times_all.items():
-        print(
-            f"{color:<13} ... time = sum({', '.join(f'{t:05.2f}' for t in times)}) = {sum(times):.2f} minutes"
-        )
-
-    if demo:
-        for color, gcode in gcode_all.items():
-            gcode_all[color] = gcode[:1000]
-            gcode_all[color] = [
-                g.replace(f"F{speed}", f"F{int(speed / 2)}")
-                for g in gcode_all[color]
-                if not g.startswith("M3S0")
-            ]
-
-    if plot_gcode:
-        output_area = 600 * 600
-        output_x = (output_area * (x1 - x0) / (y1 - y0)) ** 0.5
-        output_y = (output_area * (y1 - y0) / (x1 - x0)) ** 0.5
-        ((x0, y0), (x1, y1)) = gcode_bounding_box
-        sf = output_x / (x1 - x0)
-        canvas_all = Image.new("RGB", (int(output_x), int(output_y)), (255, 255, 255))
-        draw_all = ImageDraw.Draw(canvas_all)
-        # for color, all_lines in coords_gcode_scale_all.items():
-        for color, gcode in gcode_all.items():
-            if color == "bounding_box" and not use_borders:
-                continue
-            all_lines = _create_coords_from_gcode(gcode)
-            canvas = Image.new("RGB", (int(output_x), int(output_y)), (255, 255, 255))
-            for lines, pen_up in all_lines:
-                draw = ImageDraw.Draw(canvas)
-                points = list(zip(sf * (lines[:, 0] - x0), sf * (y1 - lines[:, 1])))
-                width = 4 if pen_up else 1
-                fill = "#aaa" if pen_up else "black" if color == "bounding_box" else color
-                draw.line(points, fill=fill, width=width)
-                draw_all.line(points, fill=fill, width=width)
-            # Only show individual colors if we had more than one
-            if use_borders or (set(gcode_all.keys()) - {"black", "bounding_box"}):
-                display(ImageOps.expand(canvas, border=(3, 0, 0, 3), fill="white"))
-        display(ImageOps.expand(canvas_all, border=(3, 0, 0, 3), fill="white"))
-
-    return gcode_all
-
-
-def make_gcode_single(
-    all_coords: dict[tuple[int, int, int], Int[Arr, "n_coords 2"]],
-    image_bounding_box: tuple[float, float],
-    gcode_bounding_box: tuple[tuple[float, float], tuple[float, float]],
-    border_lengths: dict[str, tuple[int, int]],
-    speed: int = 10_000,
-    pen_height: int = 400,
-    use_borders: bool = False,
-) -> dict[tuple[int, int, int], list[str]]:
-    """
-    Creates G-code for a single tile image. This gets concatenated for multiple tiles.
-    """
-
-    all_coords = {k: v.copy() for k, v in all_coords.items()}
-
-    # Figure out which side each color starts and ends on
-    start_end_sides = {}
-    for color, coords in all_coords.items():
-        start_end_sides[color] = {}
-        for side_type, side_idx in zip(("start", "end"), (0, -1)):
-            coord = coords[side_idx]
-            border, border_coord = get_closest_point_on_border(coord, *image_bounding_box)
-            assert np.linalg.norm(coord - border_coord) < 3.0, (
-                f"Found unexpected coord: {coord} with diff to border {border_coord} of {np.linalg.norm(coord - border_coord):.3f}"
-            )
-            start_end_sides[color][side_type] = border % 4
-
-    # Print out the bounding box (in original coordinates), to get a sanity check on how much of the space we're using.
-    min_x, min_y, max_x, max_y = _get_min_max_coords(all_coords)
-    print(
-        f"  Bounding box (orig, outer):  [{0.0:.3f}-{image_bounding_box[0]:.3f}, {0.0:.3f}-{image_bounding_box[1]:.3f}], AR = {(image_bounding_box[1]) / image_bounding_box[0]:.3f}"
-    )
-    print(
-        f"  Bounding box (orig, inner):  [{min_x:.3f}-{max_x:.3f}, {min_y:.3f}-{max_y:.3f}], AR = {(max_y - min_y) / (max_x - min_x):.3f}"
-    )
-
-    # Rescale coordinates to fit within GCode bounding box (we scale as large as possible while staying inside it)
-    (x0, y0), (x1, y1) = gcode_bounding_box
-    sf = min((x1 - x0) / image_bounding_box[0], (y1 - y0) / image_bounding_box[1])
-    all_coords_gcode_scale = {
-        color: np.array([x0, y0]) + coords * sf for color, coords in all_coords.items()
-    }
-
-    # Print new bounding box, in GCode terms (note that we still use the originally provided gcode bounding box
-    # rather than cropping further, since we might want the empty space!).
-    min_x, min_y, max_x, max_y = _get_min_max_coords(all_coords_gcode_scale)
-    all_coords_gcode_scale["bounding_box"] = np.array(
-        [[x0, y0], [x1, y0], [x1, y1], [x0, y1], [x0, y0]]
-    )
-    print(
-        f"  Bounding box (outer): [{x0:06.2f}-{x1:06.2f}, {y0:06.2f}-{y1:06.2f}], AR = {(y1 - y0) / (x1 - x0):.3f}"
-    )
-    print(
-        f"  Bounding box (inner): [{min_x:06.2f}-{max_x:06.2f}, {min_y:06.2f}-{max_y:06.2f}], AR = {(max_y - min_y) / (max_x - min_x):.3f}"
-    )
-
-    # Create dicts to store gcode and time for each colour to be drawn
-    gcode = {}
-    times = {}
-
-    # Fill in bounding box lines, i.e. just moving around the corners of the bounding box
-    gcode["bounding_box"] = ["M3S250 ; raise"]
-    # for x, y in [(min_x, min_y), (max_x, min_y), (max_x, max_y), (min_x, max_y)]:
-    for x, y in [(x0, y0), (x1, y0), (x1, y1), (x0, y1)]:
-        gcode["bounding_box"].append(f"G1 X{x:.3f} Y{y:.3f} F{speed}")
-
-    # For all colors, update the gcode movements so that they follow this pattern:
-    #   (1) Raise pen
-    #   (2) Move from origin to starting position
-    #   (3) Lower pen
-    #   (4) Draw (i.e. the coords_list we've already computed for this color)
-    #   (5) Raise pen
-    #   (6) Move back to origin
-    # Note, we don't bother with the intermediate origin step if we're not using borders (since this was only
-    # a convoluted way to stop us writing over the same region, but now I can raise to 450!)
-    for color, coords_list in all_coords_gcode_scale.items():
-        border_start, border_end = border_lengths.get(color, (0, 0))
-        border_end = len(coords_list) - 1 - border_end
-
-        # (1, 2) Raise pen & move to starting position
-        gcode[color] = [f"M3S{pen_height} ; raise (before moving to starting position)"]
-        if use_borders:
-            start_xy_seq = return_to_origin(
-                x=coords_list[0, 0],
-                y=coords_list[0, 1],
-                side=2 if color == "bounding_box" else start_end_sides[color]["start"],
-                include_start=False,
-            )[::-1]
-            gcode[color].extend([f"G1 X{x:.3f} Y{y:.3f} F{speed}" for x, y in start_xy_seq])
-
-        # (4) Add all the drawing coordinates (this includes step 3 & 5, lowering & raising)
-        x = y = None
-        for i, (x, y) in enumerate(coords_list):
-            gcode[color].append(f"G1 X{x:.3f} Y{y:.3f} F{speed}")
-            if i == border_start:
-                gcode[color].append("M3S0 ; lower (to start drawing)")
-            elif i == border_end:
-                gcode[color].append(f"M3S{pen_height} ; raise (to end drawing)")
-
-        # (6) End the drawing by moving back to the origin
-        if use_borders:
-            end_xy_seq = return_to_origin(
-                x=coords_list[-1, 0],
-                y=coords_list[-1, 1],
-                side=2 if color == "bounding_box" else start_end_sides[color]["end"],
-                include_start=False,
-            )
-            gcode[color].extend([f"G1 X{x:.3f} Y{y:.3f} F{speed}" for x, y in end_xy_seq])
-
-        # Filter GCode to remove any duplicates which are adjacent to each other
-        duplicate_indices = set(
-            [i for i, (g0, g1) in enumerate(zip(gcode[color][:-1], gcode[color][1:])) if g0 == g1]
-        )
-        if duplicate_indices:
-            gcode[color] = [g for i, g in enumerate(gcode[color]) if i not in duplicate_indices]
-
-        # Update normalized coords to reflect the journey to & from the origin (including whether some of the
-        # start and end coords were actually pen-up)
-        if use_borders:
-            all_coords_gcode_scale[color] = [
-                (False, np.concatenate([np.array(start_xy_seq), coords_list[:border_start]])),
-                (True, coords_list[border_start:border_end]),
-                (False, np.concatenate([coords_list[border_end:], np.array(end_xy_seq)])),
-            ]
-        else:
-            all_coords_gcode_scale[color] = [
-                (False, coords_list[:border_start]),
-                (True, coords_list[border_start:border_end]),
-                (False, coords_list[border_end:]),
-            ]
-        # print(color, border_start, border_end, border_lengths, len(coords_list))
-
-        # Print total time this will take
-        coords_concatenated = np.concatenate(
-            [coords for _, coords in all_coords_gcode_scale[color]]
-        )
-        distances = np.linalg.norm(np.diff(coords_concatenated, axis=0), axis=1)
-        distance_for_one_minute = 1400  # TODO - improve this estimate
-        times[color] = distances.sum() / distance_for_one_minute
-
-    return gcode, times
-
-
-def _create_coords_from_gcode(gcode: list[str]) -> list[tuple[Float[Arr, "length 2"], bool]]:
-    """Creates list of coords (and whether pen is up/down) from GCode. Good for sanity checking!"""
-
-    assert gcode[0].startswith("M3S"), "GCode should always start with raise/lower op, to be sure!"
-
-    coords, segments, pen_up = [], [], True
-
-    for cmd in gcode:
-        if cmd.startswith("M3S"):
-            if coords:
-                segments.append((np.array(coords), pen_up))
-                coords = [coords[-1]] if coords else []
-            pen_up = not cmd.startswith("M3S0")
-        elif cmd.startswith("G1"):
-            x, y = re.findall(r"X([\d.-]+) Y([\d.-]+)", cmd)[0]
-            coords.append([float(x), float(y)])
-
-    if coords:
-        segments.append((np.array(coords), pen_up))
-
-    return segments
-
-
 def load_coords_from_npz(
     npz_path: str,
 ) -> dict[str, list[BezierCurve | Circle | PiecewiseLinear]]:
@@ -1674,8 +1375,6 @@ def load_coords_from_npz(
     Returns:
         Dictionary mapping color strings to lists of shape objects
     """
-    from drawing import BezierCurve, Circle, PiecewiseLinear
-
     loaded = np.load(npz_path, allow_pickle=True)
     all_coords = {}
 
@@ -1709,7 +1408,7 @@ def load_coords_from_npz(
                 elif shape_type == "PiecewiseLinear":
                     shape_objects.append(
                         PiecewiseLinear(
-                            coords=np.array(data["coords"]).T  # Transpose to (2, n_points)
+                            coords=np.array(data["coords"])
                         )
                     )
 

@@ -1,0 +1,30 @@
+{
+  "kind": "thread",
+  "args": {
+    "x": 1500,
+    "n_nodes": 320,
+    "filename": "galaxy-red-blue.jpg",
+    "w_filename": null,
+    "palette": [
+      [255, 255, 255],
+      [255, 0, 0],
+      [0, 120, 240],
+      [0, 0, 0]
+    ],
+    "other_colors_weighting": [
+      [1.0, 0.0, 0.0, 0.0],
+      [0.0, 1.0, 0.0, 0.0],
+      [0.0, 0.0, 1.0, 0.0],
+      [0.2, 0.75, 0.75, 1.0]
+    ],
+    "n_lines_per_color": [800, 1000, 1000, 4000],
+    "shape": "Circle",
+    "n_random_lines": 150,
+    "darkness": [0.17, 0.17, 0.17, 0.27],
+    "blur_rad": 4,
+    "group_orders": "1,1,2,3,4,1,2,3,4,4,4"
+  },
+  "paint": {
+    "x_output": 800
+  }
+}

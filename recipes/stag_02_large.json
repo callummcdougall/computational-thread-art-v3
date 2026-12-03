@@ -1,0 +1,38 @@
+{
+  "kind": "thread",
+  "args": {
+    "n_nodes": 420,
+    "blur_rad": 4,
+    "critical_fracs": [0.14, 0.07],
+    "critical_frac_penalty_power_decay": null,
+    "width_to_gap_ratio": 0.6666666666666666,
+    "x": 1700,
+    "filename": "stag.jpg",
+    "w_filename": null,
+    "palette": [
+      [255, 255, 255],
+      [0, 215, 225],
+      [0, 120, 240],
+      [0, 0, 120],
+      [0, 0, 0]
+    ],
+    "n_lines_per_color": [1800, 1000, 750, 3400, 8400],
+    "shape": "Rectangle",
+    "n_random_lines": 250,
+    "darkness": [0.15, 0.14, 0.1, 0.11, 0.11],
+    "group_orders": "1,4,2,5,1,4,3,2,5,1,4,3,2,1,5,3,5"
+  },
+  "paint": {
+    "show_individual_colors": true,
+    "verbose": false,
+    "make_html": true,
+    "line_width_multiplier": 0.7,
+    "x_output": 900,
+    "html_x": 800,
+    "html_x_small": 330,
+    "html_line_width_multiplier": 0.9,
+    "html_rand_perm": 0.002,
+    "html_bg_color": [0, 0, 0],
+    "html_color_names": ["white", "light blue", "mid blue", "dark blue", "black"]
+  }
+}

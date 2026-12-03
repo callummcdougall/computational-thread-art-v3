@@ -1,0 +1,23 @@
+{
+  "kind": "thread",
+  "args": {
+    "x": 1200,
+    "n_nodes": 500,
+    "filename": "black-hole.jpg",
+    "w_filename": null,
+    "palette": [
+      [255, 0, 0],
+      [255, 130, 0],
+      [0, 0, 0]
+    ],
+    "n_lines_per_color": [1800, 800, 4800],
+    "shape": "Circle",
+    "n_random_lines": 150,
+    "darkness": [0.3, 0.3, 0.25],
+    "blur_rad": 4,
+    "group_orders": "1,2,1,2,3,1,2,3,3,3"
+  },
+  "paint": {
+    "x_output": 700
+  }
+}
