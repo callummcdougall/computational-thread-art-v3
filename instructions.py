@@ -253,7 +253,8 @@ def format_node(node_idx: int, marked: bool = False) -> tuple[str, str]:
 
 def generate_instructions_pdf(
     img: Img,
-    line_dict: list[tuple[int, int]],
+    line_dict: dict,
+    color_names: list[str] | None = None,
     font_size: int = 32,
     num_cols: int = 3,
     num_rows: int = 20,
@@ -266,7 +267,21 @@ def generate_instructions_pdf(
 ):
     img_name = img.args.name.split("/")[-1]
     save_dir = save_dir or img.save_dir
-    filename = (filename or str(save_dir / f"lines-{img_name}"),)
+    save_dir.mkdir(parents=True, exist_ok=True)
+    filename = filename or f"lines-{img_name}"
+
+    # Reconcile palette names and re-key line_dict if it's keyed by RGB tuple.
+    # img.args.palette is the canonical ordered list of RGB tuples; color_names
+    # (optional) supplies a human-readable name for each entry.
+    if color_names is None:
+        color_names = [f"col{i + 1}" for i in range(len(img.args.palette))]
+    assert len(color_names) == len(img.args.palette), (
+        f"color_names ({len(color_names)}) must match palette length ({len(img.args.palette)})"
+    )
+    palette = dict(zip(color_names, [tuple(c) for c in img.args.palette]))
+    sample_key = next(iter(line_dict)) if line_dict else None
+    if sample_key is not None and not isinstance(sample_key, str):
+        line_dict = {name: line_dict[tup] for name, tup in palette.items()}
 
     try:
         font_file = ROOT_PATH / "lines" / font
@@ -287,37 +302,29 @@ def generate_instructions_pdf(
     total_nlines_so_far = 0
     total_nlines = sum([len(value) for value in line_dict.values()])
 
-    if img.args.group_orders[0].isdigit():
-        group_orders = img.args.group_orders
-    else:
-        d = {color_name[0]: str(idx) for idx, (color_name, color_value) in enumerate(img.palette.items())}
-        group_orders = "".join([d[char] for char in img.args.group_orders])
-
-    idx = 0
-    curr_color = "not_a_color"
-    color_count = {color: [0, 0] for color in set(group_orders)}
-    group_len_list = []
-    while idx < len(group_orders):
-        if group_orders[idx] == curr_color:
+    # Run-length encode the normalised 0-indexed group_orders
+    group_len_list: list[list[int]] = []  # [[color_idx, length], ...]
+    for color_idx in img.args.group_orders_list:
+        if group_len_list and group_len_list[-1][0] == color_idx:
             group_len_list[-1][1] += 1
         else:
-            group_len_list.append([group_orders[idx], 1])
-            curr_color = group_orders[idx][0]
-            color_count[group_orders[idx]][1] += 1
-        idx += 1
+            group_len_list.append([color_idx, 1])
 
-    # group_len_list looks like [['0', 3], ['3', 1], ['1', 2], ... for ███ █ ██ ...
+    # color_count[color_idx] = [groups_done_so_far, total_groups_for_this_color]
+    color_count: dict[int, list[int]] = {}
+    for color_idx, _ in group_len_list:
+        color_count.setdefault(color_idx, [0, 0])[1] += 1
+
+    # group_len_list looks like [[0, 3], [3, 1], [1, 2], ...] for ███ █ ██ ...
     for group_idx, (color_idx, group_len) in enumerate(group_len_list):
-        # Figure out how many groups of this particular colour there are, and which group we're currently on
-        n_groups = sum([j[1] for j in group_len_list if j[0] == color_idx])
+        n_groups = color_count[color_idx][1]
         group_start = sum([j[1] for j in group_len_list[:group_idx] if j[0] == color_idx])
         group_end = group_start + group_len
 
-        # We'll have some small group overlap, this helps keep track between different groups of the same color
+        # Small group overlap helps keep track between different groups of the same color
         group_overlap = 5 if group_start != 0 else 0
 
-        # Get the color and color description, from the first letter of the color description (img.e. color_idx="0" gets (0,0,0), "black")
-        color_name = list(img.palette.keys())[int(color_idx)]
+        color_name = color_names[color_idx]
 
         # Get the line range we need to draw
         lines_colorgroup = line_dict[color_name]
@@ -325,7 +332,7 @@ def generate_instructions_pdf(
             n_lines=len(lines_colorgroup),
             n_groups=n_groups,
             group_number=(group_start, group_end),
-            h1_offset=group_overlap,
+            start_offset=group_overlap,
         )
 
         # Add the start titles to the instructions
@@ -339,19 +346,18 @@ def generate_instructions_pdf(
             "=================",
         ]
 
-        # If this is the first group of the color, then we should start by adding the very first one
+        # If this is the first group of the color, start with the very first node
         if group_start == 0:
             lines.append(format_node(lines_colorgroup[-1][-1]))
 
-        # Get the points where we'll add in-group progress markers: min of (every 100 lines) and (5 times total)
-        progress_gap = min(100, len(line_range) // 5)
+        # In-group progress markers: every 100 lines (or 5x per group), but at least every 1
+        progress_gap = max(1, min(100, len(line_range) // 5))
 
         # Add all the instruction lines
         for raw_idx, line_idx in enumerate(line_range):
-            # We mark them with a caret if it's in the first 5 nodes of a group which isn't the very first one
+            # Caret if in the first 5 nodes of a group that isn't the very first one
             marked = (raw_idx < group_overlap) and (group_start != 0)
             lines.append(format_node(lines_colorgroup[-line_idx][0], marked=marked))
-            # We also add progress markers, every 100 lines (or more frequently)
             if (raw_idx % progress_gap == 0) and (0 < raw_idx < len(line_range) - 1):
                 lines.append(f"LINES: {raw_idx}/{len(line_range)}")
 
@@ -486,10 +492,13 @@ def generate_instructions_pdf(
 
         n_buckets = 200
 
-        max_len = 0
+        max_len = 0.0
         for lines in line_dict.values():
             for line in lines:
-                line_len = int(img.args.d_pixels[tuple(sorted(line))].shape[1])
+                line_len = get_distance(
+                    p0=img.args.d_coords[line[0]],
+                    p1=img.args.d_coords[line[1]],
+                )
                 max_len = max(max_len, line_len)
 
         true_area_covered_by_thread = 0
