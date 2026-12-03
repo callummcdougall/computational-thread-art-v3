@@ -262,10 +262,10 @@ class Img:
         self,
         pixels_per_batch: int | None,
         num_overlap_rows: int,
-    ) -> tuple[Float[Tensor, "y x 3"], float]:
+    ) -> tuple[Float[Tensor, " y x 3"], float]:
         t_FS = time.time()
 
-        image_dithered: Float[Tensor, "y x 3"] = self.imageRGB.clone().float()
+        image_dithered: Float[Tensor, " y x 3"] = self.imageRGB.clone().float()
         y, x = image_dithered.shape[:2]
 
         image_palette_restriction = None
