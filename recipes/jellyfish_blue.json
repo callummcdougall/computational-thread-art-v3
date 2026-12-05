@@ -13,7 +13,7 @@
     "shape": "Rectangle",
     "n_random_lines": 150,
     "x": 900,
-    "filename": "jellyfish-blue.png",
+    "filename": "jellyfish-blue-con2.png",
     "palette": [
       [
         230,
@@ -47,12 +47,12 @@
       ]
     ],
     "n_lines_per_color": [
-      700,
-      1200,
+      1300,
+      1600,
       1500,
-      2400,
-      2700,
-      2000
+      1600,
+      1800,
+      3200
     ],
     "darkness": [
       0.16,

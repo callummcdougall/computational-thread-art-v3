@@ -13,7 +13,7 @@
     "shape": "Rectangle",
     "n_random_lines": 150,
     "x": 1500,
-    "filename": "jellyfish-moon.png",
+    "filename": "jellyfish-moon-soft.png",
     "palette": [
       [
         255,
@@ -42,11 +42,11 @@
       ]
     ],
     "n_lines_per_color": [
-      350,
-      1100,
+      300,
+      900,
+      900,
       1300,
-      1800,
-      5000
+      5500
     ],
     "darkness": [
       0.16,
@@ -55,7 +55,7 @@
       0.13,
       0.12
     ],
-    "group_orders": "1,2,3,4,5,2,3,4,5,1,2,3,5,5"
+    "group_orders": "4,3,2,4,3,2,1,5,4,3,2,1,5,5,5"
   },
   "paint": {
     "show_individual_colors": false,

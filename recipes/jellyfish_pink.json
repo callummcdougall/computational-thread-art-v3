@@ -13,7 +13,7 @@
     "shape": "Rectangle",
     "n_random_lines": 150,
     "x": 900,
-    "filename": "jellyfish-pink.png",
+    "filename": "jellyfish-pink-vig.png",
     "palette": [
       [
         240,
@@ -62,7 +62,7 @@
       0.13,
       0.12
     ],
-    "group_orders": "4,5,6,1,2,3,4,5,6,1,2,3,4,5,6,6"
+    "group_orders": "1,2,3,1,2,3,4,5,6,1,2,3,4,5,6,4,5,6,6"
   },
   "paint": {
     "show_individual_colors": false,
