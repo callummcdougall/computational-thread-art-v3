@@ -4,3 +4,6 @@ outputs/*
 __pycache__/*
 *vscode
 requirements.txt
+# Personal photos (portrait of the user's mum) - keep out of git
+images/mum-*
+recipes/mum_*
