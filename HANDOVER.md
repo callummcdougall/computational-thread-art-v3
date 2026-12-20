@@ -83,8 +83,9 @@ sportswear plus black outlines. They may supply redrawn versions from ChatGPT.
   `images/hyrox-drawings.py` (local only) prepares both, plus importance maps.
 - **Plan: make it by hand, then pin the real Hyrox stickers on top, in their hands.** So hands don't need to be perfect, and the two
   sticker areas get almost no importance. The user likes the pink haze behind her shoulder: leave it.
-- Best so far: `hyrox_final` (`hp_02`, 5,500 lines, white/pink/black 1850/750/2900), from the user's last drawing (her fingers and
-  his laces removed). Awaiting feedback. `images/hyrox-final.py` (local only) prepares it, and can mock up the stickers on any output.
+- The user likes `hyrox_final` (`hp_02`, 5,500 lines, white/pink/black 1850/750/2900), made from their last drawing (her fingers and
+  his laces removed). They then asked for 5,000 lines (1500/600/2900): `hyrox_final_5000` (`hq_01`). Awaiting their choice.
+  `images/hyrox-final.py` (local only) prepares the drawing. The real stickers are about 1.5x the drawn cards; don't draw them on.
 - Line count: 6,500 was "way too many", 3,800 (`hyrox_3800`) probably too few, so they asked for 5,500.
 - Stomach shading contrast is about 20 (`images/hyrox-calm.py`, local only).
 - With few lines, lower `x` (900-1000) and raise darkness (.14/.14/.12). `x` sets how wide the algorithm assumes a thread is, not how
