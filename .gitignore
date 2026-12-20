@@ -7,3 +7,7 @@ requirements.txt
 # Personal photos (portrait of the user's mum) - keep out of git
 images/mum-*
 recipes/mum_*
+
+# Personal race photos - keep out of git
+images/hyrox-*
+recipes/hyrox_*

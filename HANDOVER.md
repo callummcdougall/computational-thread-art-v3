@@ -53,7 +53,7 @@ The photos and recipes are **deliberately kept out of git** (see `.gitignore`: `
 - **Current best (black thread on white)**
   - `recipes/mum_rocks.json` (output `mr_52`): 480 hooks, 3,400 lines, darkness 0.06, `n_random_lines=300`,
     `neg_penalty_multiplier=1.0`, `mode="monochrome"`, source `mum-rocks-shirt-l20.png`, weights `mum-rocks-shirt-w.png`.
-  - It's the user's pick, `mr_50`, with the left shirt lightened by 20% as they asked. Awaiting their final OK.
+  - It's the user's pick, `mr_50`, with the left shirt lightened by 20% as they asked. The user called it perfect: finished.
   - In the photo her shirt shows at the bottom right but not the left, so its edge was mirrored onto the left.
     `images/mum-rocks-edit.py` (local only) makes the photo edits and contains the mask coordinates.
   - Alternatives in `outputs/`: `mr_34` (earlier favourite, unedited shirt), `mr_51` (no shirt on either side),
@@ -70,6 +70,18 @@ The photos and recipes are **deliberately kept out of git** (see `.gitignore`: `
   - Removing the background and adding the importance map helped most: the rocks were pulling long dark lines across her face.
   - 260 hooks is only slightly coarser than 480 (fewer near-duplicate lines, so smoother shading), but the user still prefers mr_34 at 480.
   - Darkness 0.06 with 3,400 lines was a bit smoother than 0.07 with 3,000, or 0.09 with 2,600.
+### Race photos in pink and black (early trials)
+
+The photos and recipes are **kept out of git** (`images/hyrox-*`, `recipes/hyrox_*`). The user wants a stylised look: pink
+sportswear plus black outlines. They may supply redrawn versions from ChatGPT.
+
+- `images/hyrox-cutout.swift` cuts people out with macOS Vision (local, no downloads). `images/hyrox-mockup.py` then makes
+  ink, tonal and dark mock-ups. Both are local only, and the cutout works well on any photo of people.
+- Best so far: `hyrox_kiss` (`hx_24`), `hyrox_kiss_square` (`hx_16`) and `hyrox_finish` (`hx_25`, on black).
+- Weak point: the man's face in the kiss photo is in profile and doesn't read yet.
+- Learned: detailed line drawings translate badly, and long dark shapes become bars right across the piece. Big flat shapes,
+  large faces and few objects work best. Match the number of pink lines to the pink area, or pink tints the background.
+
 ## Gotchas learned the hard way
 
 - **Importance maps: DARK means important** (`w = 1 - pixel/255`). Drawing it the other way round makes the algorithm ignore the face.
