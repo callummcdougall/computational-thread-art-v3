@@ -53,7 +53,8 @@ The photos and recipes are **deliberately kept out of git** (see `.gitignore`: `
 - **Current best (black thread on white)**
   - `recipes/mum_rocks.json` (output `mr_52`): 480 hooks, 3,400 lines, darkness 0.06, `n_random_lines=300`,
     `neg_penalty_multiplier=1.0`, `mode="monochrome"`, source `mum-rocks-shirt-l20.png`, weights `mum-rocks-shirt-w.png`.
-  - It's the user's pick, `mr_50`, with the left shirt lightened by 20% as they asked. The user called it perfect: finished.
+  - It's the user's pick, `mr_50`, with the left shirt lightened by 20% as they asked. The user called it perfect, then asked to see 3,200 lines instead of
+3,400: `mum_rocks_3200` (`mr_60`). Awaiting their choice.
   - In the photo her shirt shows at the bottom right but not the left, so its edge was mirrored onto the left.
     `images/mum-rocks-edit.py` (local only) makes the photo edits and contains the mask coordinates.
   - Alternatives in `outputs/`: `mr_34` (earlier favourite, unedited shirt), `mr_51` (no shirt on either side),
@@ -85,7 +86,9 @@ sportswear plus black outlines. They may supply redrawn versions from ChatGPT.
   sticker areas get almost no importance. The user likes the pink haze behind her shoulder: leave it.
 - The user likes `hyrox_final` (`hp_02`, 5,500 lines, white/pink/black 1850/750/2900), made from their last drawing (her fingers and
   his laces removed). They then asked for 5,000 lines (1500/600/2900): `hyrox_final_5000` (`hq_01`), then
-  4,800 by dropping white: `hyrox_final_4800` (`hr_01`). Suggested instead: `hyrox_final_4500` (`hr_04`, 1300/600/2600). Awaiting their choice.
+  4,800 by dropping white: `hyrox_final_4800` (`hr_01`). They settled on 4,500 (`hyrox_final_4500`, `hr_04`, 1300/600/2600)
+  with softer outlines, his abs slightly weaker and hers stronger: `hyrox_balanced` (`hs_22`), made by `images/hyrox-balance.py`
+  (local only). Awaiting their OK.
   `images/hyrox-final.py` (local only) prepares the drawing. The real stickers are about 1.5x the drawn cards; don't draw them on.
 - Line count: 6,500 was "way too many", 3,800 (`hyrox_3800`) probably too few, so they asked for 5,500.
 - The user judges by blurring their eyes. Measured on blurred images, dropping white lines darkens the skin and slowly lowers contrast;
