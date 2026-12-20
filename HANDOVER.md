@@ -79,10 +79,13 @@ sportswear plus black outlines. They may supply redrawn versions from ChatGPT.
   ink, tonal and dark mock-ups. Both are local only, and the cutout works well on any photo of people.
 - The user chose the kiss photo and ruled out black backgrounds (black outlines read better than white ones). They supplied a
   ChatGPT ink drawing of it, which `images/hyrox-drawn.py` (local only) prepares for a circle.
-- Best so far: `hyrox_drawn_close` (`hd_23`, better faces) and `hyrox_drawn_wide` (`hd_24`, whole composition). Awaiting feedback.
-- What helped: smooth shading in place of hatching on the bodies, a firm outline round them, hatching kept on the faces, the cards
-  removed, and the watch and armpit lightened. About 3,200 black lines: at 2,000 the faces fall apart.
-- Weak points: her raised hand and forearm are muddled (the outline there is wrong), and pink tints the background on the right.
+- They then supplied two more drawings without the cards: `hatch` (ink hatching) and `soft` (smooth grey shading).
+  `images/hyrox-drawings.py` (local only) prepares both, plus importance maps.
+- Best so far: `hyrox_soft` (`he_22`), then `hyrox_hatch` (`he_21`); `hyrox_soft_close` (`he_24`) is a tighter crop. Awaiting feedback.
+- What helped most: more, finer lines (x 1300, 440 hooks, black darkness .09, about 4,200 black lines), a firm body outline,
+  slightly thickened brow, eye and mouth on the man's face, and lightening small dark spots that become knots.
+- Importance weighting made only a small difference here. Weighting the empty background highly cuts pink haze but flattens contrast.
+- Weak points: the crossing lines by his elbow, and some pink to the right of her.
 - Learned: detailed line drawings translate badly, and long dark shapes become bars right across the piece. Big flat shapes,
   large faces and few objects work best. Match the number of pink lines to the pink area, or pink tints the background.
 
