@@ -31,15 +31,15 @@ everything else: what was done, what's in progress, lessons learned, and the web
 - **Moon** (`jellyfish_moon`, output `jm_04`): the user likes it.
   - The blues are drawn first and black last, so black goes on top.
   - The source is softened (`jellyfish-moon-soft.png`) so the jellyfish's edge blends into the water.
-- **Pink** (`jellyfish_pink` = `jp_06`): the user's favourite. They want the blue just above the bell toned down by a
-  smooth black vignette, without making the jellyfish messier.
-  - `jellyfish_pink_weighted` (`jp_20`): jp_06 plus an importance map on the jellyfish (`jellyfish-pink-w.png`).
-    The bell is slightly crisper.
-  - `jellyfish_pink_soft` (`jp_15`): a wide, soft radial vignette (`jellyfish-pink-soft.png`) plus the same importance map.
+- **Pink** (`jellyfish_pink` = `jp_21`): the version the user asked to go with, a mix of `jp_15` and `jp_20`.
+  - Source `jellyfish-pink-mix.png`: a 50/50 blend of a soft radial vignette (`-soft`) and jp_20's vignette (`-vig2`).
+  - Importance map `jellyfish-pink-w-half.png`: half the contrast of `-w`. At full contrast the tail was nicely emphasised
+    but the body was too sharp and crisp for the user.
+  - Earlier versions (`jp_06`, `jp_15`, `jp_20`) are in `outputs/`, each with its `recipe.json`.
   - Rejected by the user: `jp_13`, where a tight vignette and `neg_penalty_multiplier` made the jellyfish messy and the border boxy.
   - Also failed: drawing the light colours last makes the pink spill across the whole piece. Keep blue and black on top.
-  - Cause of the bright patch: the bell is mostly translucent blue, so the blue lines that build it continue up to the top edge.
-  - Untried idea: recolour the bell's blue interior towards pale lavender in the source.
+  - The blue above the bell stays fairly bright because the bell is mostly translucent blue, and the lines that build it
+    continue up to the top edge.
 - **Blue** (`jellyfish_blue` = `jb_08`): the weakest; the user found it low-contrast.
   - The source was cropped, given more contrast on brightness only, and vignetted (`jellyfish-blue-con2.png`).
   - The thin tentacles are below what thread can show at this size.
@@ -53,13 +53,16 @@ The photos and recipes are **deliberately kept out of git** (see `.gitignore`: `
 - **Current best (black thread on white)**
   - `recipes/mum_rocks.json` (output `mr_34`), the user's pick: 480 hooks, 3,400 lines, darkness 0.06,
     `n_random_lines=300`, `neg_penalty_multiplier=1.0`, `mode="monochrome"`, source `mum-rocks-v1-cut.png`, weights `mum-rocks-w3.png`.
-  - `mum_rocks_v2` (`mr_49`): the same, with a stronger face weighting (`w5`) and soft shading under the jaw (`-v1-jaw`). Awaiting the user's view.
+  - `mum_rocks_v2` (`mr_51`): stronger face weighting, soft shading under the jaw, and a symmetric photo. Awaiting the user's view.
+    In the photo her shirt shows at the bottom right but not the left, which the user disliked, so the right shirt edge
+    was replaced with a mirrored copy of her left shoulder. `mr_50` does the opposite (shirt on both sides).
+    `images/mum-rocks-edit.py` (local only) makes both edits and contains the mask coordinates.
   - Rejected: `mr_44`/`mr_45`, where a dark outline all round the face looked like sideburns.
 - **Black and white threads on a grey board:** `mum_rocks_grey` (`mr_38`). The user isn't sure a grey board is practical.
 - **Image pipeline** (all in `images/mum-rocks-*`):
   1. Crop.
   2. Autocontrast the greyscale (`-bw`), then apply gamma 0.55 to lighten the midtones (`-v1`). Unedited, the skin is mid-grey and the face fills in as a dark block. `-v2` adds local contrast and is harsher.
-  3. Remove the rocks with a hand-drawn polygon mask (coordinates are in this session's code; easy to redo by overlaying a grid on the image).
+  3. Remove the rocks with a hand-drawn polygon mask (coordinates are in `images/mum-rocks-edit.py`, local only).
   4. White background (`-v1-cut`). Grey 200 plus an outline (`-v1-bg200-outline`) defined her face but looked like sideburns.
   5. Importance map `mum-rocks-w4.png`: face highest, hair and shoulders medium, background low.
 - **Findings**
