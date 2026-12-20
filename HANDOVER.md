@@ -77,8 +77,12 @@ sportswear plus black outlines. They may supply redrawn versions from ChatGPT.
 
 - `images/hyrox-cutout.swift` cuts people out with macOS Vision (local, no downloads). `images/hyrox-mockup.py` then makes
   ink, tonal and dark mock-ups. Both are local only, and the cutout works well on any photo of people.
-- Best so far: `hyrox_kiss` (`hx_24`), `hyrox_kiss_square` (`hx_16`) and `hyrox_finish` (`hx_25`, on black).
-- Weak point: the man's face in the kiss photo is in profile and doesn't read yet.
+- The user chose the kiss photo and ruled out black backgrounds (black outlines read better than white ones). They supplied a
+  ChatGPT ink drawing of it, which `images/hyrox-drawn.py` (local only) prepares for a circle.
+- Best so far: `hyrox_drawn_close` (`hd_23`, better faces) and `hyrox_drawn_wide` (`hd_24`, whole composition). Awaiting feedback.
+- What helped: smooth shading in place of hatching on the bodies, a firm outline round them, hatching kept on the faces, the cards
+  removed, and the watch and armpit lightened. About 3,200 black lines: at 2,000 the faces fall apart.
+- Weak points: her raised hand and forearm are muddled (the outline there is wrong), and pink tints the background on the right.
 - Learned: detailed line drawings translate badly, and long dark shapes become bars right across the piece. Big flat shapes,
   large faces and few objects work best. Match the number of pink lines to the pink area, or pink tints the background.
 
