@@ -89,7 +89,7 @@ sportswear plus black outlines. They may supply redrawn versions from ChatGPT.
   4,800 by dropping white: `hyrox_final_4800` (`hr_01`). They settled on 4,500 (`hyrox_final_4500`, `hr_04`, 1300/600/2600)
   with softer outlines, his abs slightly weaker and hers stronger: `images/hyrox-balance.py` (local only) makes these edits.
   They preferred the softer outlines of `hs_11` to `hyrox_balanced` (`hs_22`), with equal abs and a less "Joker" smile. Latest:
-  `hyrox_smile` (`ht_14`), still 4,500 lines. Awaiting their OK. The curl came from cheek creases running into the corners of her
+  `hyrox_smile` (`ht_14`), still 4,500 lines. **The user confirmed this as final** (also saved as `hyrox_kiss_FINAL`). The curl came from cheek creases running into the corners of her
   mouth: fade both slightly (about 25-30%), as fading them a lot loses the smile.
   `images/hyrox-final.py` (local only) prepares the drawing. The real stickers are about 1.5x the drawn cards; don't draw them on.
 - Line count: 6,500 was "way too many", 3,800 (`hyrox_3800`) probably too few, so they asked for 5,500.
