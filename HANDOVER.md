@@ -81,10 +81,14 @@ sportswear plus black outlines. They may supply redrawn versions from ChatGPT.
   ChatGPT ink drawing of it, which `images/hyrox-drawn.py` (local only) prepares for a circle.
 - They then supplied two more drawings without the cards: `hatch` (ink hatching) and `soft` (smooth grey shading).
   `images/hyrox-drawings.py` (local only) prepares both, plus importance maps.
-- Best so far: `hyrox_soft` (`he_22`), then `hyrox_hatch` (`he_21`); `hyrox_soft_close` (`he_24`) is a tighter crop. Awaiting feedback.
+- Best so far: `hyrox_hatch_hair` (`hg_04`), then `hyrox_soft_hair` (`hh_04`). Before the hair fix the user slightly preferred
+  the hatched drawing (`he_21`) to the soft one (`he_22`). Awaiting feedback.
+- The user spotted that dark hair was taking most of the lines. `images/hyrox-hair.py` (local only) fixes it: hair lightened to 75%
+  and given importance .25, against 1 for her face, .8 for his, .6 for bodies and .15 for the background.
+- Background importance: .5 looks too regular, .15 is best, .07 leaks pink streaks, and exactly 0 breaks (lines pile up at the rim).
 - What helped most: more, finer lines (x 1300, 440 hooks, black darkness .09, about 4,200 black lines), a firm body outline,
   slightly thickened brow, eye and mouth on the man's face, and lightening small dark spots that become knots.
-- Importance weighting made only a small difference here. Weighting the empty background highly cuts pink haze but flattens contrast.
+- Check what a weight map really covers: soft circles on the faces also covered the hair, so the first maps boosted it.
 - Weak points: the crossing lines by his elbow, and some pink to the right of her.
 - Learned: detailed line drawings translate badly, and long dark shapes become bars right across the piece. Big flat shapes,
   large faces and few objects work best. Match the number of pink lines to the pink area, or pink tints the background.
