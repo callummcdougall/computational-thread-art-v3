@@ -81,10 +81,12 @@ sportswear plus black outlines. They may supply redrawn versions from ChatGPT.
   ChatGPT ink drawing of it, which `images/hyrox-drawn.py` (local only) prepares for a circle.
 - They then supplied two more drawings without the cards: `hatch` (ink hatching) and `soft` (smooth grey shading).
   `images/hyrox-drawings.py` (local only) prepares both, plus importance maps.
-- **The user wants 3,000-4,000 lines in total** (6,500 was "way too many"), and gentler stomach shading: contrast about 20, made by
-  `images/hyrox-calm.py` (local only).
-- Best so far: `hyrox_3800` (`hn_04`, white/pink/black 1200/500/2100) and `hyrox_3400_less_white` (`hn_03`, 400/550/2450). Awaiting
-  feedback. The fuller 6,500-line versions are `hyrox_hatch_hair` (`hg_04`) and `hyrox_soft_hair` (`hh_04`).
+- **Plan: make it by hand, then pin the real Hyrox stickers on top, in their hands.** So hands don't need to be perfect, and the two
+  sticker areas get almost no importance. The user likes the pink haze behind her shoulder: leave it.
+- Best so far: `hyrox_final` (`hp_02`, 5,500 lines, white/pink/black 1850/750/2900), from the user's last drawing (her fingers and
+  his laces removed). Awaiting feedback. `images/hyrox-final.py` (local only) prepares it, and can mock up the stickers on any output.
+- Line count: 6,500 was "way too many", 3,800 (`hyrox_3800`) probably too few, so they asked for 5,500.
+- Stomach shading contrast is about 20 (`images/hyrox-calm.py`, local only).
 - With few lines, lower `x` (900-1000) and raise darkness (.14/.14/.12). `x` sets how wide the algorithm assumes a thread is, not how
   thick it is drawn (that is `line_width_multiplier`), and a wider assumption spreads lines better and keeps the faces readable.
 - The user spotted that dark hair was taking most of the lines. `images/hyrox-hair.py` (local only) fixes it: hair lightened to 75%
@@ -93,7 +95,6 @@ sportswear plus black outlines. They may supply redrawn versions from ChatGPT.
 - What else helped: a firm body outline,
   slightly thickened brow, eye and mouth on the man's face, and lightening small dark spots that become knots.
 - Check what a weight map really covers: soft circles on the faces also covered the hair, so the first maps boosted it.
-- Weak points: the crossing lines by his elbow, and some pink to the right of her.
 - Learned: detailed line drawings translate badly, and long dark shapes become bars right across the piece. Big flat shapes,
   large faces and few objects work best. Match the number of pink lines to the pink area, or pink tints the background.
 
