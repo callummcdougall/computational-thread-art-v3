@@ -51,12 +51,13 @@ The photos and recipes are **deliberately kept out of git** (see `.gitignore`: `
 - **Brief:** circular, black and white, 1,500-3,500 lines, cropped close around her face. Two photos were offered; the
   one on the rocks is far better (the sunset one is backlit and too small).
 - **Current best (black thread on white)**
-  - `recipes/mum_rocks.json` (output `mr_34`), the user's pick: 480 hooks, 3,400 lines, darkness 0.06,
-    `n_random_lines=300`, `neg_penalty_multiplier=1.0`, `mode="monochrome"`, source `mum-rocks-v1-cut.png`, weights `mum-rocks-w3.png`.
-  - `mum_rocks_v2` (`mr_51`): stronger face weighting, soft shading under the jaw, and a symmetric photo. Awaiting the user's view.
-    In the photo her shirt shows at the bottom right but not the left, which the user disliked, so the right shirt edge
-    was replaced with a mirrored copy of her left shoulder. `mr_50` does the opposite (shirt on both sides).
-    `images/mum-rocks-edit.py` (local only) makes both edits and contains the mask coordinates.
+  - `recipes/mum_rocks.json` (output `mr_52`): 480 hooks, 3,400 lines, darkness 0.06, `n_random_lines=300`,
+    `neg_penalty_multiplier=1.0`, `mode="monochrome"`, source `mum-rocks-shirt-l20.png`, weights `mum-rocks-shirt-w.png`.
+  - It's the user's pick, `mr_50`, with the left shirt lightened by 20% as they asked. Awaiting their final OK.
+  - In the photo her shirt shows at the bottom right but not the left, so its edge was mirrored onto the left.
+    `images/mum-rocks-edit.py` (local only) makes the photo edits and contains the mask coordinates.
+  - Alternatives in `outputs/`: `mr_34` (earlier favourite, unedited shirt), `mr_51` (no shirt on either side),
+    `mr_53`/`mr_54` (left shirt lightened by 35%/50%: too faint).
   - Rejected: `mr_44`/`mr_45`, where a dark outline all round the face looked like sideburns.
 - **Black and white threads on a grey board:** `mum_rocks_grey` (`mr_38`). The user isn't sure a grey board is practical.
 - **Image pipeline** (all in `images/mum-rocks-*`):
@@ -64,13 +65,11 @@ The photos and recipes are **deliberately kept out of git** (see `.gitignore`: `
   2. Autocontrast the greyscale (`-bw`), then apply gamma 0.55 to lighten the midtones (`-v1`). Unedited, the skin is mid-grey and the face fills in as a dark block. `-v2` adds local contrast and is harsher.
   3. Remove the rocks with a hand-drawn polygon mask (coordinates are in `images/mum-rocks-edit.py`, local only).
   4. White background (`-v1-cut`). Grey 200 plus an outline (`-v1-bg200-outline`) defined her face but looked like sideburns.
-  5. Importance map `mum-rocks-w4.png`: face highest, hair and shoulders medium, background low.
+  5. Importance map (`mum-rocks-shirt-w.png`): face highest, hair and shoulders medium, background low.
 - **Findings**
   - Removing the background and adding the importance map helped most: the rocks were pulling long dark lines across her face.
   - 260 hooks is only slightly coarser than 480 (fewer near-duplicate lines, so smoother shading), but the user still prefers mr_34 at 480.
   - Darkness 0.06 with 3,400 lines was a bit smoother than 0.07 with 3,000, or 0.09 with 2,600.
-- **Next:** the user wants more iteration on the black-only version, particularly clearer edges to her face.
-
 ## Gotchas learned the hard way
 
 - **Importance maps: DARK means important** (`w = 1 - pixel/255`). Drawing it the other way round makes the algorithm ignore the face.
