@@ -107,6 +107,15 @@ sportswear plus black outlines. They may supply redrawn versions from ChatGPT.
 - Learned: detailed line drawings translate badly, and long dark shapes become bars right across the piece. Big flat shapes,
   large faces and few objects work best. Match the number of pink lines to the pink area, or pink tints the background.
 
+### Before making a piece by hand
+
+- `n_nodes` counts hook **sides**: there are two per hook, so 440 nodes is 220 hooks and 480 is 240.
+- Pictures draw thread at 0.0002 x `line_width_multiplier` of the board width. The `instructions.py` defaults (58 cm board, 0.25 mm
+  thread) equal a multiplier of 2.155, so the real piece is much denser than a default picture. Preview with
+  `paint.line_width_multiplier = thread_mm / board_mm / 0.0002` before settling on a line count.
+- At 2.155 the couple portrait still works, but the mum portrait (drawn at 0.7) is far too dark and needs fewer lines.
+- Ask the user for board size and thread thickness; the order of hooks itself doesn't depend on them.
+
 ## Gotchas learned the hard way
 
 - **Importance maps: DARK means important** (`w = 1 - pixel/255`). Drawing it the other way round makes the algorithm ignore the face.
