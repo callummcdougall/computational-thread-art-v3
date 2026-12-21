@@ -139,10 +139,10 @@ sportswear plus black outlines. They may supply redrawn versions from ChatGPT.
   `mum-rocks-ring-p55-whitebg.png`, background importance .22 (`mum-rocks-ring-w-bg22.png`).
 - Mum, reopened: the user noticed sharp vertical lines down the sides of her face in `mq_1` (seed 0). Of seeds
   0-11, seed 0 is the worst; seeds 10 and 9 (`mr8_10`, `mr8_9`) are the cleanest but the lines are still faintly
-  there, because they follow the straight hair edges in the source. Awaiting the user's choice; softening those hair
-  edges in the source is the untried next step.
+  there, because they follow the straight hair edges in the source. **The user chose `mr8_10` as final (21 Dec 2026)**; `recipes/mum_ring288_FINAL.json`
+  is now `mr8_10` (seed 10). Softening those hair edges in the source was not tried.
 - Both finals are also saved as `recipes/*_ring288_FINAL.json`; readers are `outputs/hx_2/reader-hx_2.html` and
-  `outputs/mq_1/reader-mq_1.html`. Both go on the 144-hook rings.
+  `outputs/mr8_10/reader-mr8_10.html`. Both go on the 144-hook rings.
 - Hooks are written tens-units-side, e.g. `12-7-0` = hook 127, side 0, numbered from the right-pointing hook going
   anticlockwise.
 - `python reader.py NAME` writes `outputs/NAME/reader-NAME.html`: a Kindle-style page of hooks for threading by hand
