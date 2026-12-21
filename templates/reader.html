@@ -1,0 +1,156 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Thread reader</title>
+<style>
+  :root { --paper: #f4f1ea; --ink: #1a1a1a; --rule: #d6d1c4; --tens: #c62828; --units: #1e4fd6; --side: #1a1a1a; --mute: #8a8578; }
+  * { box-sizing: border-box; }
+  html, body { height: 100%; margin: 0; }
+  body { background: var(--paper); color: var(--ink); font-family: "SF Mono", Menlo, Consolas, monospace; display: flex; flex-direction: column; user-select: none; overflow: hidden; }
+  #top { display: flex; align-items: center; gap: 1.2vw; padding: 0.8vh 1.5vw; border-bottom: 2px solid var(--ink); font-size: 2.2vh; white-space: nowrap; }
+  #swatch { width: 3vh; height: 3vh; border: 2px solid var(--ink); border-radius: 50%; flex: none; }
+  #now { font-weight: 700; }
+  #top .grow { flex: 1; }
+  #top .mute { color: var(--mute); }
+  #page { flex: 1; display: grid; grid-auto-flow: column; min-height: 0; }
+  .cell { display: flex; align-items: center; padding: 0 1.2vw; border-bottom: 1px solid var(--rule); border-right: 3px solid var(--ink); min-height: 0; line-height: 1; white-space: nowrap; overflow: hidden; }
+  .cell.lastcol { border-right: none; }
+  .num { font-weight: 700; letter-spacing: 0.02em; }
+  .num .t { color: var(--tens); } .num .u { color: var(--units); } .num .s { color: var(--side); }
+  .num .d { color: var(--rule); }
+  .idx { margin-left: auto; color: var(--mute); font-size: 0.42em; }
+  .cell.prev .num span { color: #b9b4a6 !important; }
+  .cell.start { background: #fff6c9; }
+  .tag { font-size: 0.42em; margin-left: 0.8em; color: var(--mute); font-weight: 400; }
+  .cell.head { background: var(--ink); color: var(--paper); font-weight: 700; gap: 0.5em; font-size: 0.62em; }
+  .cell.head .dot { width: 0.7em; height: 0.7em; border-radius: 50%; border: 2px solid var(--paper); flex: none; }
+  .cell.head small { font-weight: 400; opacity: 0.75; font-size: 0.6em; margin-left: auto; }
+  .cell.hundred { border-bottom: 3px solid var(--mute); }
+  #bar { height: 0.8vh; background: var(--rule); } #fill { height: 100%; background: var(--ink); width: 0; }
+  #bottom { display: flex; align-items: center; gap: 1vw; padding: 0.6vh 1.5vw; font-size: 1.9vh; border-top: 2px solid var(--ink); font-family: -apple-system, "Segoe UI", sans-serif; }
+  #bottom .grow { flex: 1; }
+  button, select, input { font: inherit; background: #fff; color: var(--ink); border: 1.5px solid var(--ink); border-radius: 6px; padding: 0.3vh 0.8vw; cursor: pointer; }
+  input[type=number] { width: 4.2em; cursor: text; }
+  button.on { background: #1b7f3b; color: #fff; border-color: #1b7f3b; }
+  #heard { color: var(--mute); min-width: 9em; }
+  #flash { position: fixed; inset: 0; pointer-events: none; background: var(--ink); opacity: 0; transition: opacity 0.25s; }
+  #flash.go { opacity: 0.12; transition: none; }
+</style>
+</head>
+<body>
+<div id="top">
+  <div id="swatch"></div><div id="now"></div><div class="mute" id="grp"></div>
+  <div class="grow"></div>
+  <div id="tot"></div><div class="mute" id="pg"></div>
+</div>
+<div id="page"></div>
+<div id="bar"><div id="fill"></div></div>
+<div id="bottom">
+  <button id="back" title="Left arrow">&larr; Back</button>
+  <button id="next" title="Space or right arrow">Next &rarr;</button>
+  <button id="voice" title="Say &quot;next&quot; or &quot;back&quot;">Voice: off</button><span id="heard"></span>
+  <div class="grow"></div>
+  <label>Go to <select id="jump"></select></label>
+  <label>Page <input id="goto" type="number" min="1"></label>
+  <label>Columns <input id="cols" type="number" min="1" max="8"></label>
+  <label>Rows <input id="rows" type="number" min="5" max="40"></label>
+</div>
+<div id="flash"></div>
+<script>
+const DATA = /*DATA*/;
+const KEY = "thread-reader:" + DATA.name;
+const $ = id => document.getElementById(id);
+const saved = JSON.parse(localStorage.getItem(KEY) || "{}");
+let cols = saved.cols || 4, rows = saved.rows || 15, pos = Math.min(saved.pos || 0, DATA.items.length - 1);
+const per = () => cols * rows;
+const pageOf = i => Math.floor(i / per());
+const nPages = () => Math.ceil(DATA.items.length / per());
+const css = rgb => `rgb(${rgb.join(",")})`;
+
+function groupAt(i) { let g = 0; DATA.groups.forEach((gr, k) => { if (gr.item <= i) g = k; }); return g; }
+
+function render() {
+  const page = pageOf(pos), start = page * per(), el = $("page");
+  el.style.gridTemplateRows = `repeat(${rows}, 1fr)`;
+  el.style.gridTemplateColumns = `repeat(${cols}, 1fr)`;
+  const fs = Math.min(72 / rows, 100 / cols / 6.2);  // vh-ish and vw-ish limits
+  el.style.fontSize = `min(${(72 / rows).toFixed(2)}vh, ${(100 / cols / 6.4).toFixed(2)}vw)`;
+  let html = "";
+  for (let k = 0; k < per(); k++) {
+    const it = DATA.items[start + k], last = Math.floor(k / rows) === cols - 1 ? " lastcol" : "";
+    if (!it) { html += `<div class="cell${last}"></div>`; continue; }
+    if (it[0] === "h") {
+      const g = DATA.groups[it[1]];
+      html += `<div class="cell head${last}"><span class="dot" style="background:${css(g.rgb)}"></span>${g.color.toUpperCase()} ${g.part}<small>${g.n} lines</small></div>`;
+    } else {
+      const [, node, kind, n] = it, hook = Math.floor(node / 2);
+      const tag = kind === "start" ? `<span class="tag">tie on here</span>` : kind === "prev" ? `<span class="tag">done</span>` : "";
+      const hundred = kind === "go" && n % 100 === 0 ? " hundred" : "";
+      html += `<div class="cell ${kind}${hundred}${last}"><span class="num"><span class="t">${String(Math.floor(hook / 10)).padStart(2, "\u00a0")}</span><span class="d">-</span><span class="u">${hook % 10}</span><span class="d">-</span><span class="s">${node % 2}</span></span>${tag}${kind === "go" && n % 10 === 0 ? `<span class="idx">${n}</span>` : ""}</div>`;
+    }
+  }
+  el.innerHTML = html;
+  // Header shows the group and count reached by the end of this page
+  const end = Math.min(start + per(), DATA.items.length) - 1;
+  const g = DATA.groups[groupAt(start)], gEnd = DATA.groups[groupAt(end)];
+  let lastN = 0; for (let i = end; i >= gEnd.item; i--) { if (DATA.items[i][0] === "n" && DATA.items[i][2] === "go") { lastN = DATA.items[i][3]; break; } }
+  $("swatch").style.background = css(g.rgb);
+  $("now").textContent = `${g.color.toUpperCase()} ${g.part}`;
+  $("grp").textContent = `group ${groupAt(start) + 1} of ${DATA.groups.length}`;
+  const done = gEnd.done_before + lastN;
+  $("tot").textContent = `${done} / ${gEnd.total} lines by end of page`;
+  $("pg").textContent = `page ${page + 1} / ${nPages()}`;
+  $("fill").style.width = (100 * done / gEnd.total) + "%";
+  $("goto").value = page + 1; $("goto").max = nPages(); $("cols").value = cols; $("rows").value = rows;
+  $("jump").value = groupAt(start);
+  localStorage.setItem(KEY, JSON.stringify({ pos, cols, rows }));
+}
+
+function flash() { const f = $("flash"); f.classList.add("go"); requestAnimationFrame(() => requestAnimationFrame(() => f.classList.remove("go"))); }
+function turn(d) { const p = Math.max(0, Math.min(nPages() - 1, pageOf(pos) + d)); if (p !== pageOf(pos)) flash(); pos = p * per(); render(); }
+
+$("next").onclick = () => turn(1); $("back").onclick = () => turn(-1);
+$("page").onclick = e => turn(e.clientX > window.innerWidth / 3 ? 1 : -1);
+document.addEventListener("keydown", e => {
+  if (e.target.tagName === "INPUT" || e.target.tagName === "SELECT") { if (e.key === "Enter") e.target.blur(); return; }
+  if ([" ", "ArrowRight", "PageDown", "Enter", "ArrowDown"].includes(e.key)) { e.preventDefault(); turn(1); }
+  if (["ArrowLeft", "PageUp", "Backspace", "ArrowUp"].includes(e.key)) { e.preventDefault(); turn(-1); }
+});
+DATA.groups.forEach((g, k) => $("jump").add(new Option(`${k + 1}. ${g.color} ${g.part} (${g.n})`, k)));
+$("jump").onchange = e => { pos = DATA.groups[+e.target.value].item; render(); e.target.blur(); };
+$("goto").onchange = e => { pos = Math.max(0, Math.min(nPages() - 1, (+e.target.value || 1) - 1)) * per(); render(); };
+$("cols").onchange = e => { cols = Math.max(1, Math.min(8, +e.target.value || 4)); render(); };
+$("rows").onchange = e => { rows = Math.max(5, Math.min(40, +e.target.value || 15)); render(); };
+window.addEventListener("resize", render);
+
+// Voice: say "next" or "back". Chrome only; it sends audio to Google's speech service, so it needs internet.
+const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+let rec = null, voiceOn = false, lastCmd = 0;
+function setVoice(on) {
+  voiceOn = on; $("voice").textContent = "Voice: " + (on ? "listening" : "off"); $("voice").classList.toggle("on", on);
+  if (!on) { if (rec) rec.stop(); $("heard").textContent = ""; return; }
+  rec = new SR(); rec.continuous = true; rec.interimResults = true; rec.lang = "en-GB";
+  rec.onresult = e => {
+    const r = e.results[e.results.length - 1], words = r[0].transcript.toLowerCase().trim().split(/\s+/), w = words[words.length - 1];
+    $("heard").textContent = "heard: " + w;
+    if (Date.now() - lastCmd < 1200) return;  // one page per spoken word
+    if (["next", "necks", "text", "forward", "turn"].includes(w)) { lastCmd = Date.now(); turn(1); }
+    else if (["back", "previous"].includes(w)) { lastCmd = Date.now(); turn(-1); }
+  };
+  rec.onerror = e => { if (e.error === "not-allowed" || e.error === "service-not-allowed") { $("heard").textContent = "microphone blocked"; setVoice(false); } };
+  rec.onend = () => { if (voiceOn) setTimeout(() => { try { rec.start(); } catch (_) {} }, 200); };
+  rec.start();
+}
+if (SR) $("voice").onclick = () => setVoice(!voiceOn); else { $("voice").disabled = true; $("voice").textContent = "Voice: needs Chrome"; }
+
+// Keep the screen awake while the page is open
+async function wake() { try { await navigator.wakeLock.request("screen"); } catch (_) {} }
+if ("wakeLock" in navigator) { wake(); document.addEventListener("visibilitychange", () => document.visibilityState === "visible" && wake()); }
+
+document.title = "Thread reader: " + DATA.name;
+render();
+</script>
+</body>
+</html>

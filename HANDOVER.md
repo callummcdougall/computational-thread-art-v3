@@ -116,6 +116,21 @@ sportswear plus black outlines. They may supply redrawn versions from ChatGPT.
 - At 2.155 the couple portrait still works, but the mum portrait (drawn at 0.7) is far too dark and needs fewer lines.
 - Ask the user for board size and thread thickness; the order of hooks itself doesn't depend on them.
 
+### The user's rings, and the bus as a reference (Dec 2026)
+
+- Three rings, all 58 cm: two with 144 hooks (`n_nodes=288`) and one with 108 hooks (`n_nodes=216`). Counted from photos.
+- The London bus is the reference for how real thread looks. It was made by gantry in the week of 25 May 2025 on 288
+  nodes with 1,300 white / 1,200 red / 3,600 black (6,100 lines), per the notebook committed on 1 June 2025
+  (`git show 2e15f6f:thread-art-making.ipynb`). An older page in v3 says 6,900; that was an earlier run. The user finds
+  the bus far too dark. `recipes/bus_asmade.json` regenerates it.
+- `paint.line_width_multiplier=2.5` makes the preview of `bus_asmade` match the photo
+  (`outputs/comparisons/bus_calibration.png`). Use 2.5 for any preview of a piece to be made on these rings, and prefer
+  this over computing from the thread's nominal thickness (the user's request).
+- Hooks are written tens-units-side, e.g. `12-7-0` = hook 127, side 0, numbered from the right-pointing hook going
+  anticlockwise.
+- `python reader.py NAME` writes `outputs/NAME/reader-NAME.html`: a Kindle-style page of hooks for threading by hand
+  (space or arrows to turn, optional voice "next"/"back" in Chrome, remembers the page). Template: `templates/reader.html`.
+
 ## Gotchas learned the hard way
 
 - **Importance maps: DARK means important** (`w = 1 - pixel/255`). Drawing it the other way round makes the algorithm ignore the face.
