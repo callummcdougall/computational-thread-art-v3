@@ -137,6 +137,10 @@ sportswear plus black outlines. They may supply redrawn versions from ChatGPT.
   0-7 and seed 4 is worst.
 - Mum, **final** (the user left the choice between `mq_1` and `mp_2` to Claude): `recipes/mum_ring288.json` = `mq_1`: 1,900 lines (the user's chosen count), darkness .105, source
   `mum-rocks-ring-p55-whitebg.png`, background importance .22 (`mum-rocks-ring-w-bg22.png`).
+- Mum, reopened: the user noticed sharp vertical lines down the sides of her face in `mq_1` (seed 0). Of seeds
+  0-11, seed 0 is the worst; seeds 10 and 9 (`mr8_10`, `mr8_9`) are the cleanest but the lines are still faintly
+  there, because they follow the straight hair edges in the source. Awaiting the user's choice; softening those hair
+  edges in the source is the untried next step.
 - Both finals are also saved as `recipes/*_ring288_FINAL.json`; readers are `outputs/hx_2/reader-hx_2.html` and
   `outputs/mq_1/reader-mq_1.html`. Both go on the 144-hook rings.
 - Hooks are written tens-units-side, e.g. `12-7-0` = hook 127, side 0, numbered from the right-pointing hook going
