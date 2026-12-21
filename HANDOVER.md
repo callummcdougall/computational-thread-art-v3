@@ -130,11 +130,12 @@ sportswear plus black outlines. They may supply redrawn versions from ChatGPT.
   piling into dark areas; designs tuned at thin preview widths come out with solid black patches otherwise. Best so
   far on 288 nodes: couple `hk288_30d` (3,000 lines) or `hk288_35d` (3,500); mum `mn_c` (1,800 lines, source
   `mum-rocks-ring-p55.png` with hair and shirt lightened to 55%). On 288 nodes the couple's faces fail below 3,000.
-- Couple, latest (21 Dec 2026): `recipes/hyrox_ring288.json` = `hv_2`: 3,200 lines, darkness .15/.15/.13, drawing
-  `hyrox-ring-m80c80.png` from `images/hyrox-ring.py` (his shoulder and arm at 80%, abs and chest at 64%). The user
-  said the arms are good. Awaiting their verdict.
-- Mum, latest: `recipes/mum_ring288.json` = `mn_c`, which the user likes. Its source background is already pure white.
-  Background importance .15 (`mo_1`) tidies the sides a little; .30 leaves a pale band beside the eyes.
+- Couple, latest (21 Dec 2026): `recipes/hyrox_ring288.json` = `hw_1`: 3,000 lines (860/400/1740), darkness
+  .15/.15/.13, drawing `hyrox-ring-m80c80.png` from `images/hyrox-ring.py` (his shoulder and arm at 80%, abs and chest
+  at 64%). The user asked for 3,000 "and call it a day there"; awaiting a final yes.
+- Mum, latest: `recipes/mum_ring288.json` = `mp_2`: 2,000 lines, darkness .10, source `mum-rocks-ring-p55-whitebg.png`,
+  background importance .22 (`mum-rocks-ring-w-bg22.png`). The user liked .15 (`mo_4`), found .30 a bit extreme, and
+  asked for the midpoint and for 2,000 lines. `mp_1` is the same at 1,800 / .11. Awaiting their choice.
 - Hooks are written tens-units-side, e.g. `12-7-0` = hook 127, side 0, numbered from the right-pointing hook going
   anticlockwise.
 - `python reader.py NAME` writes `outputs/NAME/reader-NAME.html`: a Kindle-style page of hooks for threading by hand
