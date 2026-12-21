@@ -126,6 +126,10 @@ sportswear plus black outlines. They may supply redrawn versions from ChatGPT.
 - `paint.line_width_multiplier=2.5` makes the preview of `bus_asmade` match the photo
   (`outputs/comparisons/bus_calibration.png`). Use 2.5 for any preview of a piece to be made on these rings, and prefer
   this over computing from the thread's nominal thickness (the user's request).
+- With thread this thick, raise `darkness` (about .11 for the mum portrait, .2/.2/.18 for the couple) so lines stop
+  piling into dark areas; designs tuned at thin preview widths come out with solid black patches otherwise. Best so
+  far on 288 nodes: couple `hk288_30d` (3,000 lines) or `hk288_35d` (3,500); mum `mn_c` (1,800 lines, source
+  `mum-rocks-ring-p55.png` with hair and shirt lightened to 55%). On 288 nodes the couple's faces fail below 3,000.
 - Hooks are written tens-units-side, e.g. `12-7-0` = hook 127, side 0, numbered from the right-pointing hook going
   anticlockwise.
 - `python reader.py NAME` writes `outputs/NAME/reader-NAME.html`: a Kindle-style page of hooks for threading by hand
