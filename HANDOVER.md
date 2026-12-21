@@ -130,12 +130,13 @@ sportswear plus black outlines. They may supply redrawn versions from ChatGPT.
   piling into dark areas; designs tuned at thin preview widths come out with solid black patches otherwise. Best so
   far on 288 nodes: couple `hk288_30d` (3,000 lines) or `hk288_35d` (3,500); mum `mn_c` (1,800 lines, source
   `mum-rocks-ring-p55.png` with hair and shirt lightened to 55%). On 288 nodes the couple's faces fail below 3,000.
-- Couple, latest (21 Dec 2026): `recipes/hyrox_ring288.json` = `hw_1`: 3,000 lines (860/400/1740), darkness
-  .15/.15/.13, drawing `hyrox-ring-m80c80.png` from `images/hyrox-ring.py` (his shoulder and arm at 80%, abs and chest
-  at 64%). The user asked for 3,000 "and call it a day there"; awaiting a final yes.
-- Mum, latest: `recipes/mum_ring288.json` = `mp_2`: 2,000 lines, darkness .10, source `mum-rocks-ring-p55-whitebg.png`,
-  background importance .22 (`mum-rocks-ring-w-bg22.png`). The user liked .15 (`mo_4`), found .30 a bit extreme, and
-  asked for the midpoint and for 2,000 lines. `mp_1` is the same at 1,800 / .11. Awaiting their choice.
+- Couple, latest (21 Dec 2026): `recipes/hyrox_ring288.json` = `hx_2`: 3,000 lines (860/400/1740), darkness
+  .15/.15/.13, seed 2, drawing `hyrox-ring-m80c80h.png` from `images/hyrox-ring.py` (his shoulder and arm at 80%, abs
+  and chest at 64%, her abs boost 2.16 instead of 1.8). The user set 3,000 as the final count. Seed changes how much
+  her smile corners run on into her cheeks ("joker smile"): measured on blurred output, seeds 2 and 1 are cleanest of
+  0-7 and seed 4 is worst. Awaiting a final yes.
+- Mum, latest: `recipes/mum_ring288.json` = `mq_1`: 1,900 lines (the user's chosen count), darkness .105, source
+  `mum-rocks-ring-p55-whitebg.png`, background importance .22 (`mum-rocks-ring-w-bg22.png`).
 - Hooks are written tens-units-side, e.g. `12-7-0` = hook 127, side 0, numbered from the right-pointing hook going
   anticlockwise.
 - `python reader.py NAME` writes `outputs/NAME/reader-NAME.html`: a Kindle-style page of hooks for threading by hand
