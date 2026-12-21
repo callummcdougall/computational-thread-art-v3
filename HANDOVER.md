@@ -130,6 +130,9 @@ sportswear plus black outlines. They may supply redrawn versions from ChatGPT.
   piling into dark areas; designs tuned at thin preview widths come out with solid black patches otherwise. Best so
   far on 288 nodes: couple `hk288_30d` (3,000 lines) or `hk288_35d` (3,500); mum `mn_c` (1,800 lines, source
   `mum-rocks-ring-p55.png` with hair and shirt lightened to 55%). On 288 nodes the couple's faces fail below 3,000.
+- Couple, latest (21 Dec 2026): the user's favourite was `hk288_35d`, then asked for his abs and shoulders about 20%
+  softer and slightly lower darkness. `images/hyrox-ring.py` makes that drawing; `recipes/hyrox_ring288.json` = `hu_2`
+  (3,500 lines, darkness .17/.17/.155). Awaiting their verdict.
 - Hooks are written tens-units-side, e.g. `12-7-0` = hook 127, side 0, numbered from the right-pointing hook going
   anticlockwise.
 - `python reader.py NAME` writes `outputs/NAME/reader-NAME.html`: a Kindle-style page of hooks for threading by hand
