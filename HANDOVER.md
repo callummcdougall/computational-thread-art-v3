@@ -148,6 +148,11 @@ sportswear plus black outlines. They may supply redrawn versions from ChatGPT.
 - Open readers with `python reader.py NAME --open` (serves http://localhost:8770/NAME in the background, this machine
   only; `python reader.py --stop` ends it). Opening the .html as a file makes Chrome ask for the microphone again
   every few seconds, because Chrome doesn't remember that permission for files.
+- `args.w_filename_per_color` (list in palette order, None = shared map) gives one colour its own importance map.
+  Tried for the couple so pink can cross his chest and fill her bra evenly: `images/hyrox-pink-w-30.png` / `-12.png`
+  (everything outside the faces and pink areas scaled to 30% / 12% importance, bra at full). Candidates `hp_b`
+  (30%, 520 pink), `hp_d` (12%, 520), `hp_e` (12%, 640); white and black unchanged. The user has not chosen yet, so
+  `hx_2` is still the final.
 - Both finals are also saved as `recipes/*_ring288_FINAL.json`; readers are `outputs/hx_2/reader-hx_2.html` and
   `outputs/mr8_10/reader-mr8_10.html`. Both go on the 144-hook rings.
 - Hooks are written tens-units-side, e.g. `12-7-0` = hook 127, side 0, numbered from the right-pointing hook going

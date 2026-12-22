@@ -79,6 +79,10 @@ class ThreadArtColorParams:
     width_to_gap_ratio: float = 1.0
     # ^ Ratio of hook width to distance between hooks, so I can see what physical piece looks like
     neg_penalty_multiplier: float = 0.0
+
+    # Optional importance map per palette colour (same order as `palette`; None = use `w_filename` for that colour).
+    # Lets one colour roam more freely than the others, e.g. pink allowed to cross areas that matter for black.
+    w_filename_per_color: list[str | None] | None = None
     # ^ By default a line's score is just the average pixel value, but if this parameter is >0 then we add this many
     # extra multiples of the new negative pixel values to the score. For example if this was 1.5 and our pixel values
     # were [0.5, 0.3, 0.1] with darkness 0.2, then the scores would be [0.5, 0.3, 0.1 + 1.5 * -0.1 = -0.05], the latter
@@ -213,6 +217,13 @@ class Img:
             self.w_filename = ROOT_PATH / f"images/{args.w_filename}"
             base_image_w = Image.open(self.w_filename).resize((self.x, self.y))
             self.w = 1 - (t.tensor((base_image_w).convert(mode="L").getdata()).reshape((self.y, self.x)) / 255)
+
+        # Per-colour importance maps, falling back to the shared one
+        self.w_per_color = [self.w] * len(args.palette)
+        for idx, w_name in enumerate(args.w_filename_per_color or []):
+            if w_name:
+                img_w = Image.open(ROOT_PATH / f"images/{w_name}").resize((self.x, self.y))
+                self.w_per_color[idx] = 1 - (t.tensor(img_w.convert(mode="L").getdata()).reshape((self.y, self.x)) / 255)
 
         if self.args.mode == "color":
             # ! Dither the images
@@ -513,7 +524,9 @@ class Img:
 
             for n in range(n_lines):  # range(n_lines): #, leave=False):
                 # Choose and add line
-                j = self.choose_and_subtract_best_line(m_image=m_image, i=i, darkness=darkness[color_idx])
+                j = self.choose_and_subtract_best_line(
+                    m_image=m_image, i=i, darkness=darkness[color_idx], w=self.w_per_color[color_idx]
+                )
                 yield color_tuple, i, j
 
                 # Get the outgoing node
@@ -530,12 +543,14 @@ class Img:
         print(f"Created canvas in {time.time() - t0:.2f} seconds")
 
     # Generates a bunch of random lines and chooses the best one
-    def choose_and_subtract_best_line(self, m_image: Tensor, i: int, darkness: float) -> int:
+    def choose_and_subtract_best_line(
+        self, m_image: Tensor, i: int, darkness: float, w: Tensor | None | Literal["shared"] = "shared"
+    ) -> int:
         """
         Generates a bunch of random lines (choosing them from `d_joined` which is a dictionary mapping node ints to all the
         nodes they're connected to), picks the best line, subtracts its darkness from the image, and returns that line.
         """
-        w = self.w
+        w = self.w if isinstance(w, str) else w
         n_random_lines = self.args.n_random_lines
         neg_penalty_multiplier = self.args.neg_penalty_multiplier
         d_joined = self.args.d_joined
