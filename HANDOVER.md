@@ -151,8 +151,10 @@ sportswear plus black outlines. They may supply redrawn versions from ChatGPT.
 - `args.w_filename_per_color` (list in palette order, None = shared map) gives one colour its own importance map.
   Tried for the couple so pink can cross his chest and fill her bra evenly: `images/hyrox-pink-w-30.png` / `-12.png`
   (everything outside the faces and pink areas scaled to 30% / 12% importance, bra at full). Candidates `hp_b`
-  (30%, 520 pink), `hp_d` (12%, 520), `hp_e` (12%, 640); white and black unchanged. The user has not chosen yet, so
-  `hx_2` is still the final.
+  (30%, 520 pink), `hp_d` (12%, 520), `hp_e` (12%, 640); white and black unchanged. **The user chose `hq_1` as the final couple piece
+  (replacing `hx_2`):** the 30% pink map, 500 pink lines (3,100 total), black in 4 groups with the last two on top
+  (order pink, black, white, pink, black, white, black, black). `recipes/hyrox_ring288_FINAL.json` is now `hq_1`;
+  the old final is kept as `recipes/hyrox_ring288_hx_2.json`. The user found `hp_d` and `hp_e` too pink.
 - Both finals are also saved as `recipes/*_ring288_FINAL.json`; readers are `outputs/hx_2/reader-hx_2.html` and
   `outputs/mr8_10/reader-mr8_10.html`. Both go on the 144-hook rings.
 - Hooks are written tens-units-side, e.g. `12-7-0` = hook 127, side 0, numbered from the right-pointing hook going
