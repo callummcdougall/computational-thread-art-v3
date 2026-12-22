@@ -145,6 +145,9 @@ sportswear plus black outlines. They may supply redrawn versions from ChatGPT.
   should look at the end of the current page, so turning pages gives one picture per page. "Play" runs through every
   page from the start without losing your place; "This page: blue" highlights the lines the current page adds.
   White thread is invisible in the picture except where it crosses other colours (white background, as in the previews).
+- Open readers with `python reader.py NAME --open` (serves http://localhost:8770/NAME in the background, this machine
+  only; `python reader.py --stop` ends it). Opening the .html as a file makes Chrome ask for the microphone again
+  every few seconds, because Chrome doesn't remember that permission for files.
 - Both finals are also saved as `recipes/*_ring288_FINAL.json`; readers are `outputs/hx_2/reader-hx_2.html` and
   `outputs/mr8_10/reader-mr8_10.html`. Both go on the 144-hook rings.
 - Hooks are written tens-units-side, e.g. `12-7-0` = hook 127, side 0, numbered from the right-pointing hook going
