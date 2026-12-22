@@ -28,6 +28,12 @@
   .cell.head .dot { width: 0.7em; height: 0.7em; border-radius: 50%; border: 2px solid var(--paper); flex: none; }
   .cell.head small { font-weight: 400; opacity: 0.75; font-size: 0.6em; margin-left: auto; }
   .cell.hundred { border-bottom: 3px solid var(--mute); }
+  #pic { flex: 1; display: none; min-height: 0; align-items: center; justify-content: center; background: #fff; position: relative; }
+  body.pic #pic { display: flex; } body.pic #page { display: none; }
+  #pic canvas { display: block; }
+  #pichint { position: absolute; left: 1.5vw; top: 1.2vh; font: 1.9vh -apple-system, "Segoe UI", sans-serif; color: var(--mute); line-height: 1.5; }
+  #pichint b { color: var(--ink); }
+  .piconly { display: none; } body.pic .piconly { display: inline-block; }
   #bar { height: 0.8vh; background: var(--rule); } #fill { height: 100%; background: var(--ink); width: 0; }
   #bottom { display: flex; align-items: center; gap: 1vw; padding: 0.6vh 1.5vw; font-size: 1.9vh; border-top: 2px solid var(--ink); font-family: -apple-system, "Segoe UI", sans-serif; }
   #bottom .grow { flex: 1; }
@@ -46,10 +52,14 @@
   <div id="tot"></div><div class="mute" id="pg"></div>
 </div>
 <div id="page"></div>
+<div id="pic"><canvas id="cv"></canvas><div id="pichint"></div></div>
 <div id="bar"><div id="fill"></div></div>
 <div id="bottom">
   <button id="back" title="Left arrow">&larr; Back</button>
   <button id="next" title="Space or right arrow">Next &rarr;</button>
+  <button id="picbtn" title="P">Picture</button>
+  <button id="play" class="piconly" title="Run through every page from the start">Play</button>
+  <button id="hl" class="piconly" title="Show this page's lines in blue">This page: plain</button>
   <button id="voice" title="Say &quot;next&quot; or &quot;back&quot;">Voice: off</button><span id="heard"></span>
   <div class="grow"></div>
   <label>Go to <select id="jump"></select></label>
@@ -71,8 +81,46 @@ const css = rgb => `rgb(${rgb.join(",")})`;
 
 function groupAt(i) { let g = 0; DATA.groups.forEach((gr, k) => { if (gr.item <= i) g = k; }); return g; }
 
+// Picture: how the piece should look once every line up to the end of the shown page is on.
+let picOn = !!saved.pic, hlOn = !!saved.hl, playPage = null, playTimer = null;
+function drawPic(start, end) {
+  const box = $("pic"), cv = $("cv"), S = Math.floor(Math.min(box.clientWidth, box.clientHeight));
+  if (S < 50) return;
+  const dpr = Math.max(2, window.devicePixelRatio || 1), W = S * dpr, m = 0.06, k = W * (1 - 2 * m), o = W * m;
+  cv.width = cv.height = W; cv.style.width = cv.style.height = S + "px";
+  const ctx = cv.getContext("2d"), X = n => o + DATA.nodes[n][0] * k, Y = n => o + DATA.nodes[n][1] * k;
+  ctx.fillStyle = "#fff"; ctx.fillRect(0, 0, W, W);
+  const pass = (from, to, width, fixed) => {
+    let col = null; ctx.lineWidth = width; ctx.beginPath();
+    for (let i = 0; i <= to; i++) {
+      const it = DATA.items[i];
+      if (it[0] === "h") { ctx.stroke(); ctx.beginPath(); col = css(DATA.groups[it[1]].rgb); ctx.strokeStyle = fixed || col; continue; }
+      if (it[2] !== "go" || i < from) continue;
+      ctx.moveTo(X(it[4]), Y(it[4])); ctx.lineTo(X(it[1]), Y(it[1]));
+    }
+    ctx.stroke();
+  };
+  pass(0, end, 0.0005 * k);                              // same thickness as the preview pictures
+  if (hlOn) pass(start, end, 0.0014 * k, "#0a84ff");
+  // Ring and a few hook numbers, to line the picture up with the real ring
+  ctx.strokeStyle = "#bbb"; ctx.lineWidth = dpr; ctx.beginPath(); ctx.arc(W / 2, W / 2, k / 2, 0, 2 * Math.PI); ctx.stroke();
+  ctx.fillStyle = "#8a8578"; ctx.font = `${Math.round(W * 0.018)}px -apple-system, sans-serif`; ctx.textAlign = "center"; ctx.textBaseline = "middle";
+  const step = DATA.n_hooks / 8;
+  for (let j = 0; j < 8; j++) {
+    const h = Math.round(j * step), [x, y] = DATA.nodes[2 * h], r = 1 + 0.085;
+    ctx.fillText(h, W / 2 + (x - 0.5) * k * r, W / 2 + (y - 0.5) * k * r);
+  }
+}
+function setPic(on) { picOn = on; if (!on) stopPlay(); document.body.classList.toggle("pic", on); $("picbtn").classList.toggle("on", on); render(); }
+function stopPlay() { clearInterval(playTimer); playTimer = null; playPage = null; $("play").textContent = "Play"; }
+function togglePlay() {
+  if (playTimer) { stopPlay(); render(); return; }
+  playPage = 0; $("play").textContent = "Stop"; render();
+  playTimer = setInterval(() => { if (playPage >= nPages() - 1) { stopPlay(); render(); } else { playPage++; render(); } }, 150);
+}
+
 function render() {
-  const page = pageOf(pos), start = page * per(), el = $("page");
+  const page = playPage ?? pageOf(pos), start = page * per(), el = $("page");
   el.style.gridTemplateRows = `repeat(${rows}, 1fr)`;
   el.style.gridTemplateColumns = `repeat(${cols}, 1fr)`;
   const fs = Math.min(72 / rows, 100 / cols / 6.2);  // vh-ish and vw-ish limits
@@ -105,22 +153,29 @@ function render() {
   $("fill").style.width = (100 * done / gEnd.total) + "%";
   $("goto").value = page + 1; $("goto").max = nPages(); $("cols").value = cols; $("rows").value = rows;
   $("jump").value = groupAt(start);
-  localStorage.setItem(KEY, JSON.stringify({ pos, cols, rows }));
+  if (picOn) {
+    drawPic(start, end);
+    $("pichint").innerHTML = (playPage === null ? "" : "<b>Playing</b> (your place is kept)<br>") + `How it should look at the <b>end of page ${page + 1}</b><br>${done} of ${gEnd.total} lines on`;
+  }
+  $("hl").textContent = "This page: " + (hlOn ? "blue" : "plain");
+  localStorage.setItem(KEY, JSON.stringify({ pos, cols, rows, pic: picOn, hl: hlOn }));
 }
 
 function flash() { const f = $("flash"); f.classList.add("go"); requestAnimationFrame(() => requestAnimationFrame(() => f.classList.remove("go"))); }
-function turn(d) { const p = Math.max(0, Math.min(nPages() - 1, pageOf(pos) + d)); if (p !== pageOf(pos)) flash(); pos = p * per(); render(); }
+function turn(d) { if (playTimer) { stopPlay(); render(); return; } const p = Math.max(0, Math.min(nPages() - 1, pageOf(pos) + d)); if (p !== pageOf(pos)) flash(); pos = p * per(); render(); }
 
 $("next").onclick = () => turn(1); $("back").onclick = () => turn(-1);
-$("page").onclick = e => turn(e.clientX > window.innerWidth / 3 ? 1 : -1);
+$("pic").onclick = $("page").onclick = e => turn(e.clientX > window.innerWidth / 3 ? 1 : -1);
 document.addEventListener("keydown", e => {
   if (e.target.tagName === "INPUT" || e.target.tagName === "SELECT") { if (e.key === "Enter") e.target.blur(); return; }
+  if (e.key === "p" || e.key === "P") { setPic(!picOn); return; }
   if ([" ", "ArrowRight", "PageDown", "Enter", "ArrowDown"].includes(e.key)) { e.preventDefault(); turn(1); }
   if (["ArrowLeft", "PageUp", "Backspace", "ArrowUp"].includes(e.key)) { e.preventDefault(); turn(-1); }
 });
 DATA.groups.forEach((g, k) => $("jump").add(new Option(`${k + 1}. ${g.color} ${g.part} (${g.n})`, k)));
-$("jump").onchange = e => { pos = DATA.groups[+e.target.value].item; render(); e.target.blur(); };
-$("goto").onchange = e => { pos = Math.max(0, Math.min(nPages() - 1, (+e.target.value || 1) - 1)) * per(); render(); };
+$("picbtn").onclick = () => setPic(!picOn); $("play").onclick = togglePlay; $("hl").onclick = () => { hlOn = !hlOn; render(); };
+$("jump").onchange = e => { stopPlay(); pos = DATA.groups[+e.target.value].item; render(); e.target.blur(); };
+$("goto").onchange = e => { stopPlay(); pos = Math.max(0, Math.min(nPages() - 1, (+e.target.value || 1) - 1)) * per(); render(); };
 $("cols").onchange = e => { cols = Math.max(1, Math.min(8, +e.target.value || 4)); render(); };
 $("rows").onchange = e => { rows = Math.max(5, Math.min(40, +e.target.value || 15)); render(); };
 window.addEventListener("resize", render);
@@ -138,6 +193,7 @@ function setVoice(on) {
     if (Date.now() - lastCmd < 1200) return;  // one page per spoken word
     if (["next", "necks", "text", "forward", "turn"].includes(w)) { lastCmd = Date.now(); turn(1); }
     else if (["back", "previous"].includes(w)) { lastCmd = Date.now(); turn(-1); }
+    else if (["picture", "pictures"].includes(w)) { lastCmd = Date.now(); setPic(!picOn); }
   };
   rec.onerror = e => { if (e.error === "not-allowed" || e.error === "service-not-allowed") { $("heard").textContent = "microphone blocked"; setVoice(false); } };
   rec.onend = () => { if (voiceOn) setTimeout(() => { try { rec.start(); } catch (_) {} }, 200); };
@@ -150,6 +206,7 @@ async function wake() { try { await navigator.wakeLock.request("screen"); } catc
 if ("wakeLock" in navigator) { wake(); document.addEventListener("visibilitychange", () => document.visibilityState === "visible" && wake()); }
 
 document.title = "Thread reader: " + DATA.name;
+document.body.classList.toggle("pic", picOn); $("picbtn").classList.toggle("on", picOn);
 render();
 </script>
 </body>

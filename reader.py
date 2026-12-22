@@ -7,6 +7,9 @@ Reads outputs/NAME/lines.json and writes outputs/NAME/reader-NAME.html. Open tha
 
 Each row is the next hook to take the thread to, written tens-units-side: "12-7-0" is hook 127, side 0. Hooks are
 numbered from the one pointing right, going round anticlockwise; the side is the node's parity (same as the old PDFs).
+
+"Picture" (or the P key) swaps the hook list for a drawing of how the piece should look at the end of the page you're
+on, so turning pages steps through it one picture per page. "Play" runs through every page from the start.
 """
 
 import argparse
@@ -30,7 +33,7 @@ def group_slice(group_orders: list[int], group_idx: int, n_lines: int) -> slice:
 
 
 def build_items(data: dict, names: list[str]) -> tuple[list, list]:
-    """Returns (items, groups). An item is ["h", group_idx] for a group header or ["n", node, kind, n_in_group]."""
+    """Returns (items, groups). An item is ["h", group_idx] for a group header or ["n", node, kind, n_in_group(, from_node)]."""
     orders = data["group_orders"]
     total = sum(len(lines) for lines in data["lines"])
     items, groups, done = [], [], 0
@@ -60,7 +63,7 @@ def build_items(data: dict, names: list[str]) -> tuple[list, list]:
             for line in lines[max(0, sl.start - OVERLAP) : sl.start]:
                 items.append(["n", line[0], "prev", 0])  # already done, shown for orientation
         for i, line in enumerate(chunk):
-            items.append(["n", line[0], "go", i + 1])
+            items.append(["n", line[0], "go", i + 1, line[1]])  # last entry: the node this line comes from
         done += len(chunk)
     return items, groups
 
@@ -72,7 +75,9 @@ def make_reader(name: str, names: list[str] | None = None) -> Path:
     names = names or [KNOWN_NAMES.get(c, f"colour {i + 1}") for i, c in enumerate(palette)]
     assert len(names) == len(palette), f"need {len(palette)} colour names, got {len(names)}"
     items, groups = build_items(data, names)
-    payload = dict(name=name, n_hooks=len(data["nodes"]) // 2, items=items, groups=groups)
+    h, w = data["size"]  # nodes are stored (y, x); the page wants (x, y) as fractions of the board
+    nodes = [[round(x / w, 4), round(y / h, 4)] for y, x in data["nodes"]]
+    payload = dict(name=name, n_hooks=len(nodes) // 2, items=items, groups=groups, nodes=nodes)
     html = (ROOT / "templates" / "reader.html").read_text().replace("/*DATA*/", json.dumps(payload))
     path = out_dir / f"reader-{name}.html"
     path.write_text(html)

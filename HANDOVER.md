@@ -141,6 +141,10 @@ sportswear plus black outlines. They may supply redrawn versions from ChatGPT.
   0-11, seed 0 is the worst; seeds 10 and 9 (`mr8_10`, `mr8_9`) are the cleanest but the lines are still faintly
   there, because they follow the straight hair edges in the source. **The user chose `mr8_10` as final (21 Dec 2026)**; `recipes/mum_ring288_FINAL.json`
   is now `mr8_10` (seed 10). Softening those hair edges in the source was not tried.
+- The reader has a **Picture** view (button, or the P key): it swaps the hook list for a drawing of how the piece
+  should look at the end of the current page, so turning pages gives one picture per page. "Play" runs through every
+  page from the start without losing your place; "This page: blue" highlights the lines the current page adds.
+  White thread is invisible in the picture except where it crosses other colours (white background, as in the previews).
 - Both finals are also saved as `recipes/*_ring288_FINAL.json`; readers are `outputs/hx_2/reader-hx_2.html` and
   `outputs/mr8_10/reader-mr8_10.html`. Both go on the 144-hook rings.
 - Hooks are written tens-units-side, e.g. `12-7-0` = hook 127, side 0, numbered from the right-pointing hook going
