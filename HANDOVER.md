@@ -162,6 +162,57 @@ sportswear plus black outlines. They may supply redrawn versions from ChatGPT.
 - `python reader.py NAME` writes `outputs/NAME/reader-NAME.html`: a Kindle-style page of hooks for threading by hand
   (space or arrows to turn, optional voice "next"/"back" in Chrome, remembers the page). Template: `templates/reader.html`.
 
+## Painterly portraits: the "paint" method (`painter.py`, 28 Dec 2026)
+
+**Why.** The user wants to move from bright animals to elegant portraits like Ani Abakumova's (instagram art.nitka:
+Girl with a Pearl Earring, Mona Lisa, on dark boards with muted thread). Her husband writes their algorithm; press
+pieces say about 4 km of thread for a small round piece and 10-20 km for large ones, so roughly 6,000 to 30,000 lines.
+Nail counts aren't published.
+
+**What was found** (test image `images/pearl.jpg`, public domain, and the tighter crop `images/pearl_tight.jpg`):
+
+- The old method (`image_color.py`) can't do this, even with an image-matched palette and 12,000 lines on 280 hooks
+  (`outputs/r1_both`): colour regions land in the right places but the face is blotches. It dithers the image into
+  separate one-colour layers and fills each without seeing the others, which works for flat graphic colour, not skin.
+- `painter.py` ("kind": "paint" recipes) keeps one running picture of the piece and picks each line by how much closer
+  it brings that picture to the source, in the order the threads go on. Details are in the file's docstring. The same
+  144 hooks and about 3,900 lines already give a recognisable painting; 280-400 hooks give a good one.
+- Things that mattered, most first: (1) the method itself; (2) comparing colours in Oklab with a small floor near
+  black: without the floor it smears thread over dark backgrounds; (3) a board-coloured thread in the palette, to cover
+  bright lines where they cross dark areas; (4) `too_dark: 3` (being darker than the source counts 3x), which stops
+  dark eye and hair lines greying the face; (5) `sharpen: 200` on the source, which is what makes eyes appear at all;
+  (6) a tight crop on the face with `focus` weighting; (7) more hooks and thinner thread.
+- Things that did not help: letting the thread jump to other hooks (`hops`; continuous thread is as good), `power: 1`,
+  more passes (`cycles` 12 vs 6), raising `chroma` above 6, a finer pixel grid on its own.
+- A second approach, optimising all lines at once with gradient descent and then picking the top N, was tried first.
+  It gave a cleaner black-on-white face from about 35% fewer lines on the mum portrait, but in colour it spent 80% of
+  lines on black and left streaks. Not kept in the repo (scratch code only); worth another look for monochrome.
+- **Still short of the target.** Faces read as faces but eyes and mouths are soft. On a face-on portrait with dark
+  hair either side (`recipes/mona_paint*.json`) lines through both eyes merge into a dark bar. Nothing tried fixed it.
+  Ideas not tried: choosing among all lines rather than only those from the current hook; a final repair pass that
+  removes the worst lines; tilting the face so the eyes aren't level; hooks inside the picture.
+
+**Recipes** (all `python make.py make NAME`; counts are upper limits, `lines.json` has what was used):
+
+| Recipe | Hooks | Thread (of board width) | Lines used | Time |
+|---|---|---|---|---|
+| `pearl_paint_tight_144hooks` | 144 | 0.0005 | about 3,900 | 35 s |
+| `pearl_paint_tight` | 280 | 0.00041 | about 10,000 | 4 min |
+| `pearl_paint_tight_fine` | 400 | 0.00028 | about 15,000 | 8 min |
+| `pearl_paint`, `_144hooks`, `_fine` | same | same | full painting, not the tight crop | |
+| `mona_paint`, `_144hooks`, `_fine` | same | same | add `--set "args.shape='Ellipse'"` for a ring | |
+
+Recipe keys: `palette` + `background` (board colour; put the same colour last in the palette), `max_lines_per_color`,
+`order` (colours counted from 1, first = goes on first in each pass: darkest first works), `cycles`, `thread`,
+`x` (pixel grid width: 300 for 144 hooks, 400 for 280, 560 for 400), `boost` [contrast, saturation], `sharpen`,
+`focus` [centre x, centre y, radius, strength] as fractions of width, `w_filename` (dark = important), `too_dark`.
+`python painter.py IMAGE.jpg 6` suggests thread colours for an image (a starting point: adjust by eye).
+
+**Not done yet for paint recipes:** `reader.py` (the hook-by-hook page for making by hand) and `gcode.py` read the old
+`lines.json` layout, not the paint one (`groups: [{color, lines: [[from, to], ...]}]`). No piece has been made
+physically with this method, so how the preview compares with real thread is unknown; the mum piece suggests real
+thread reads lighter overall with heavier dense spots. Comparison sheets: `outputs/comparisons/pearl_*.png`.
+
 ## Gotchas learned the hard way
 
 - **Importance maps: DARK means important** (`w = 1 - pixel/255`). Drawing it the other way round makes the algorithm ignore the face.

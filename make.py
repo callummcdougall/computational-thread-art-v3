@@ -6,6 +6,9 @@ Makes pieces from the recipes in `recipes/` (this replaces running the notebooks
     python make.py make stag_01 --as stag_try1 --set args.darkness=0.15 --set "args.n_lines_per_color=[900,700,600,2000,5000]"
     python make.py sheet tries.png stag_01 stag_try1              # puts outputs side by side, to compare them
 
+Recipes are one of three kinds: "thread" (image_color.py), "draw" (pen drawings) and "paint" (painter.py, the newer way
+of choosing threads for portraits in several colours).
+
 Anything in a recipe can be changed using --set. Each output folder also gets `recipe.json` (exactly how it was made) and
 `lines.json` (every thread, so it can be animated or redrawn without generating it again).
 """
@@ -108,7 +111,12 @@ def make_drawing(recipe: dict, name: str) -> Path:
 def make(name: str, new_name: str, changes: list[str] = []) -> Path:
     recipe = apply_changes(load_recipe(name), changes)
     (OUTPUTS / new_name).mkdir(parents=True, exist_ok=True)
-    path = (make_thread if recipe["kind"] == "thread" else make_drawing)(recipe, new_name)
+    if recipe["kind"] == "paint":
+        from painter import make_paint
+
+        path = make_paint(recipe, new_name, OUTPUTS)
+    else:
+        path = (make_thread if recipe["kind"] == "thread" else make_drawing)(recipe, new_name)
     (OUTPUTS / new_name / "recipe.json").write_text(json.dumps(recipe, indent=2))
     return path
 
@@ -147,7 +155,7 @@ if __name__ == "__main__":
     if a.command == "list":
         for path in sorted(RECIPES.glob("*.json")):
             recipe = json.loads(path.read_text())
-            source = recipe["args"]["filename"] if recipe["kind"] == "thread" else recipe["target"]["image_path"]
+            source = recipe["args"]["filename"] if recipe["kind"] in ("thread", "paint") else recipe["target"]["image_path"]
             print(f"{path.stem:<36} {recipe['kind']:<8} {source}")
     elif a.command == "make":
         new_name = a.new_name or a.name

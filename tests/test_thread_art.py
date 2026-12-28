@@ -124,6 +124,29 @@ def test_recipe_files_exist(path):
         files = ["images/" + f for f in [a["filename"], a.get("w_filename")] if f]
         if isinstance(a["n_lines_per_color"], list):
             assert len(a["palette"]) == len(a["n_lines_per_color"])
+    elif recipe["kind"] == "paint":
+        a = recipe["args"]
+        files = ["images/" + f for f in [a["filename"], a.get("w_filename")] if f]
+        assert len(a["palette"]) == len(a["max_lines_per_color"]) == len(a["order"])
     else:
         files = [recipe["target"]["image_path"]]
     assert all((ROOT / f).exists() for f in files)
+
+
+def test_painter_small():
+    """The newer method: every line joins two nodes that may be joined, limits are kept, and it is repeatable."""
+    import numpy as np
+
+    import painter
+
+    geo = painter.geometry(60, 60, 40, "Rectangle")
+    yy, xx = np.mgrid[:60, :60]
+    target = np.stack([(xx > 30) * 1.0, (yy > 30) * 0.8, np.full((60, 60), 0.2)], -1).astype(np.float32)
+    palette = [(255, 0, 0), (0, 200, 0), (0, 0, 0)]
+    runs = [painter.generate(target, geo, palette, [(2, 30), (0, 40), (1, 40), (0, 40)], coverage=0.3) for _ in range(2)]
+    assert runs[0] == runs[1]
+    assert [k for k, _ in runs[0]] == [2, 0, 1, 0] and all(len(lines) <= 40 for _, lines in runs[0])
+    assert sum(len(lines) for _, lines in runs[0]) > 20
+    for k, lines in runs[0]:
+        for i, j in lines:
+            assert j in geo["joined"][i].tolist()

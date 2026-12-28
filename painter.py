@@ -1,0 +1,282 @@
+"""
+A second way of choosing the threads ("paint" recipes), for painterly portraits in several thread colours.
+
+The older method (image_color.py) splits the picture into one image per thread colour and fills each one separately.
+This one keeps a running picture of the piece as it is being made, and picks every line by asking: of all the lines
+this thread could take next, which makes that picture closest to the source?
+
+How the running picture works. The board is a grid of pixels a millimetre or two across. One thread crossing a pixel
+hides a fraction `a` of it (thread width / pixel width), so the pixel moves that fraction of the way towards the
+thread's colour: pixel <- pixel + a * (thread - pixel). Later threads sit on top of earlier ones, which is what really
+happens, so lines are generated in the order they go on the board. Colours are mixed in linear light (as the eye
+mixes fine threads from a distance) and compared with the source in Oklab, a colour space where equal steps look
+equal, with lightness and colour weighted separately.
+
+A thread the same colour as the backing board is worth having in the palette: the method uses it to cover up bright
+lines where they cross areas that should be dark.
+
+Each colour goes on in several passes ("cycles"). A pass ends early when no line improves the picture, so the line
+counts in a recipe are upper limits; lines.json records what was actually used.
+
+    python make.py make pearl_paint
+"""
+
+import contextlib
+import io
+import json
+import time
+from pathlib import Path
+
+import numpy as np
+import torch as t
+from PIL import Image, ImageEnhance
+
+from coordinates import build_through_pixels_dict, pair_to_index
+
+ROOT = Path(__file__).parent
+
+# Oklab (Björn Ottosson, 2020). FLOOR lifts black slightly before the cube root: without it, differences between two
+# near-blacks count for far more than they look, and the method smears thread over dark backgrounds to fix them.
+FLOOR = 0.02
+_M1 = t.tensor([[0.4122214708, 0.5363325363, 0.0514459929], [0.2119034982, 0.6806995451, 0.1073969566], [0.0883024619, 0.2817188376, 0.6299787005]])
+_M2 = t.tensor([[0.2104542553, 0.7936177850, -0.0040720468], [1.9779984951, -2.4285922050, 0.4505937099], [0.0259040371, 0.7827717662, -0.8086757660]])
+
+
+def srgb_to_linear(c: t.Tensor) -> t.Tensor:
+    return t.where(c <= 0.04045, c / 12.92, ((c + 0.055) / 1.055) ** 2.4)
+
+
+def oklab(linear: t.Tensor) -> t.Tensor:
+    return (((linear.clamp(min=0) + FLOOR) @ _M1.T) ** (1 / 3)) @ _M2.T
+
+
+def geometry(x: int, y: int, n_nodes: int, shape: str, critical_fracs=(0.14, 0.07), width_to_gap_ratio=2 / 3) -> dict:
+    """Node positions, which nodes each node may connect to, and the pixels every such line crosses."""
+    shape = "Ellipse" if shape.lower() in ["circle", "ellipse", "round"] else "Rectangle"
+    with contextlib.redirect_stdout(io.StringIO()), contextlib.redirect_stderr(io.StringIO()):
+        d_coords, d_joined, _, t_pixels = build_through_pixels_dict(
+            x, y, n_nodes, shape=shape, critical_fracs=tuple(critical_fracs), width_to_gap_ratio=width_to_gap_ratio
+        )
+    n = len(d_coords)
+    return dict(
+        coords=t.stack([d_coords[i] for i in range(n)]).float(),  # (y, x) per node
+        joined={i: t.tensor(v).long() for i, v in d_joined.items()},
+        pixels=t_pixels,
+        n=n,
+        x=x,
+        y=y,
+        shape=shape,
+    )
+
+
+def load_target(path: Path, x: int, y: int, boost: tuple[float, float] | None = None, sharpen: float = 0) -> np.ndarray:
+    """
+    The source as floats in 0..1, [y, x, 3]. `boost` = (contrast, saturation) multipliers, e.g. (1.15, 1.4).
+    `sharpen` = percent of unsharp mask (e.g. 150), which makes eyes and mouths stand out more.
+    """
+    im = Image.open(path).convert("RGB").resize((x, y), Image.LANCZOS)
+    if sharpen:
+        from PIL import ImageFilter
+
+        im = im.filter(ImageFilter.UnsharpMask(radius=x / 100, percent=int(sharpen), threshold=0))
+    if boost:
+        im = ImageEnhance.Color(ImageEnhance.Contrast(im).enhance(boost[0])).enhance(boost[1])
+    return np.asarray(im).astype(np.float32) / 255
+
+
+def focus_weight(x: int, y: int, cx: float, cy: float, radius: float, strength: float) -> np.ndarray:
+    """Importance map: 1 everywhere, rising to 1 + strength at (cx, cy). Positions and radius are fractions of width."""
+    yy, xx = np.mgrid[:y, :x]
+    d = ((xx / x - cx) ** 2 + ((yy / y - cy) * y / x) ** 2) / radius**2
+    return (1 + strength * np.exp(-d)).astype(np.float32)
+
+
+def generate(
+    target: np.ndarray,
+    geo: dict,
+    palette: list[tuple[int, int, int]],
+    schedule: list[tuple[int, int]],
+    coverage: float,
+    background: tuple[int, int, int] = (0, 0, 0),
+    weight: np.ndarray | None = None,
+    lum: float = 2.0,
+    chroma: float = 6.0,
+    patience: int = 12,
+    hops: int = 0,
+    too_dark: float = 1.0,
+    power: float = 2.0,
+    seed: int = 0,
+) -> list[list]:
+    """
+    schedule: [(colour index, most lines allowed), ...] in the order the groups go on the board.
+    coverage: fraction of a pixel that one thread hides.
+    hops: 0 = one continuous thread per colour (each line starts at the hook where the last one ended). More than 0 =
+        also look at lines from that many other hooks, picked at random, and go there if one is clearly better (by
+        hand: run the thread round the outside of the frame to that hook).
+    too_dark: how much worse it counts to be darker than the source than to be lighter by the same amount. Above 1 it
+        keeps dark lines (for eyes, hair) from streaking across light areas such as the rest of the face.
+    power: 2 = squared error. Lower (1 to 1.5) counts small errors for more, so a line is charged properly for
+        slightly spoiling pixels that were already right, which squared error almost ignores.
+    Returns one [colour index, [(from node, to node), ...]] per group, in the order the lines go on.
+    """
+    np.random.seed(seed)
+    T = oklab(srgb_to_linear(t.tensor(target, dtype=t.float32)))
+    pal = srgb_to_linear(t.tensor(palette, dtype=t.float32) / 255)
+    canvas = srgb_to_linear(t.tensor(background, dtype=t.float32) / 255).expand_as(T).clone()
+    W = t.ones(T.shape[:2]) if weight is None else t.tensor(weight, dtype=t.float32)
+    scale = t.tensor([lum, chroma, chroma])
+    pixels, n, nodes = geo["pixels"], geo["n"], list(geo["joined"].keys())
+    position: dict[int, int] = {}  # where each colour's thread was left
+    used: set[tuple[int, int, int]] = set()
+    groups = []
+
+    for k, n_max in schedule:
+        colour, lines = pal[k], []
+        i = position.get(k, int(np.random.choice(nodes)))
+        fails = 0
+        def error(lab, goal):
+            e = (((lab - goal) * scale) ** 2).sum(-1)
+            if power != 2:
+                e = (e + 1e-5) ** (power / 2)
+            return e * (1 + (too_dark - 1) * (lab[..., 0] < goal[..., 0])) if too_dark != 1 else e
+
+        def best_from(i):
+            js = geo["joined"][i]
+            coords = pixels[pair_to_index(i, js, n)].long()  # [lines, 2, pixels], zero-padded
+            padding = (coords == 0).all(1)
+            ys, xs = coords[:, 0], coords[:, 1]
+            before = canvas[ys, xs]
+            after = before + coverage * (colour - before)
+            goal = T[ys, xs]
+            change = error(oklab(after), goal) - error(oklab(before), goal)
+            gain = -(change * W[ys, xs]).masked_fill(padding, 0).sum(-1)
+            for q, j in enumerate(js.tolist()):
+                if (k, min(i, j), max(i, j)) in used:
+                    gain[q] = -1e9  # the same thread twice on one line adds nothing
+            best = int(gain.argmax())
+            return float(gain[best]), int(js[best])
+
+        for _ in range(n_max):
+            g, j = best_from(i)
+            for i2 in np.random.choice(nodes, hops, replace=False).tolist() if hops else []:
+                g2, j2 = best_from(i2)
+                if g2 > max(g, 0) * 1.15:
+                    g, j, i = g2, j2, i2
+            if g <= 0:
+                # Nothing from this node helps. Try from somewhere else a few times, then end this pass.
+                fails += 1
+                if fails > patience:
+                    break
+                i = int(np.random.choice(nodes))
+                continue
+            fails = 0
+            line = pixels[pair_to_index(i, j, n)].long()
+            keep = ~(line == 0).all(0)
+            yy, xx = line[0][keep], line[1][keep]
+            canvas[yy, xx] += coverage * (colour - canvas[yy, xx])
+            used.add((k, min(i, j), max(i, j)))
+            lines.append((i, j))
+            i = j + 1 if j % 2 == 0 else j - 1  # leave from the other side of the hook
+        position[k] = i
+        groups.append([k, lines])
+    return groups
+
+
+def render(groups: list[list], geo: dict, palette, path: Path, thread: float, background=(0, 0, 0), x_output: int = 1400):
+    """Draws the lines in the order they go on, at the real thread width (`thread` = width / board width)."""
+    import cairo
+
+    y_output = int(round(x_output * geo["y"] / geo["x"]))
+    surface = cairo.ImageSurface(cairo.FORMAT_RGB24, x_output, y_output)
+    ctx = cairo.Context(surface)
+    ctx.set_source_rgb(*[c / 255 for c in background])
+    ctx.paint()
+    ctx.set_line_width(thread * x_output)
+    ctx.set_line_cap(cairo.LINE_CAP_ROUND)
+    P = geo["coords"].numpy() * np.array([y_output / geo["y"], x_output / geo["x"]])
+    for k, lines in groups:
+        ctx.set_source_rgb(*[c / 255 for c in palette[k]])
+        for i, j in lines:
+            ctx.move_to(P[i][1], P[i][0])
+            ctx.line_to(P[j][1], P[j][0])
+        ctx.stroke()
+    surface.write_to_png(str(path))
+
+
+def make_paint(recipe: dict, name: str, outputs: Path) -> Path:
+    a = recipe["args"]
+    palette = [tuple(c) for c in a["palette"]]
+    background = tuple(a.get("background", (0, 0, 0)))
+    source = Image.open(ROOT / "images" / a["filename"])
+    x = a["x"]
+    y = int(round(x * source.height / source.width))
+    geo = geometry(x, y, a["n_nodes"], a.get("shape", "Rectangle"), a.get("critical_fracs", (0.14, 0.07)))
+    target = load_target(ROOT / "images" / a["filename"], x, y, a.get("boost"), a.get("sharpen", 0))
+
+    weight = None
+    if a.get("w_filename"):  # same convention as thread recipes: dark = important
+        w = np.asarray(Image.open(ROOT / "images" / a["w_filename"]).convert("L").resize((x, y))).astype(np.float32)
+        weight = a.get("w_floor", 0.3) + (1 - w / 255) * a.get("w_gain", 2.0)
+    if a.get("focus"):
+        weight = (1 if weight is None else weight) * focus_weight(x, y, *a["focus"])
+    if geo["shape"] == "Ellipse":  # nothing outside the ring matters
+        yy, xx = np.mgrid[:y, :x]
+        inside = (((xx + 0.5) / x - 0.5) ** 2 + ((yy + 0.5) / y - 0.5) ** 2) < 0.245
+        weight = inside.astype(np.float32) * (1 if weight is None else weight)
+
+    cycles = a.get("cycles", 6)
+    order = [i - 1 for i in a["order"]]  # recipes count colours from 1, like group_orders
+    schedule = [(k, a["max_lines_per_color"][k] // cycles) for _ in range(cycles) for k in order]
+    t0 = time.time()
+    groups = generate(
+        target, geo, palette, schedule, coverage=a["thread"] * x, background=background, weight=weight,
+        lum=a.get("lum", 2.0), chroma=a.get("chroma", 6.0), hops=a.get("hops", 0), too_dark=a.get("too_dark", 1.0), power=a.get("power", 2.0), seed=a.get("seed", 0),
+    )  # fmt: skip
+    groups = [g for g in groups if g[1]]
+    n_lines = [sum(len(lines) for k, lines in groups if k == c) for c in range(len(palette))]
+    print(f"{sum(n_lines)} lines in {time.time() - t0:.0f}s, per colour {n_lines}")
+
+    save_dir = outputs / name
+    save_dir.mkdir(parents=True, exist_ok=True)
+    png = save_dir / f"{name}.png"
+    render(groups, geo, palette, png, a["thread"], background, recipe.get("paint", {}).get("x_output", 1400))
+    lines = {
+        "palette": palette,
+        "background": background,
+        "size": [x, y],
+        "nodes": [[round(c, 2) for c in node] for node in geo["coords"].tolist()],
+        "groups": [{"color": k, "lines": lines} for k, lines in groups],  # in the order they go on; lines are [from, to]
+        "n_lines_per_color": n_lines,
+    }
+    (save_dir / "lines.json").write_text(json.dumps(lines))
+    return png
+
+
+def suggest_palette(filename: str, n: int = 6, stretch: float = 1.2, seed: int = 0) -> list[tuple[int, int, int]]:
+    """
+    Thread colours to suit one image: the image's pixels sorted into n groups of similar colour (k-means in Oklab, with
+    colour counting double so small bright areas get their own thread), then each pushed a little away from the
+    average (`stretch`), because threads mix towards the middle and so need to start further out. Lightest first.
+    A starting point to adjust by eye, and to match against thread you can buy.
+
+        python painter.py pearl.jpg 6
+    """
+    rng = np.random.default_rng(seed)
+    im = Image.open(ROOT / "images" / filename).convert("RGB").resize((120, 120))
+    lab = oklab(srgb_to_linear(t.tensor(np.asarray(im).reshape(-1, 3) / 255, dtype=t.float32))) * t.tensor([1.0, 2.0, 2.0])
+    centres = lab[rng.choice(len(lab), n, replace=False)]
+    for _ in range(40):
+        nearest = t.cdist(lab, centres).argmin(1)
+        centres = t.stack([lab[nearest == k].mean(0) if (nearest == k).any() else centres[k] for k in range(n)])
+    centres = lab.mean(0) + (centres - lab.mean(0)) * stretch
+    lms = (centres / t.tensor([1.0, 2.0, 2.0])) @ t.linalg.inv(_M2).T
+    linear = ((lms**3) @ t.linalg.inv(_M1).T - FLOOR).clamp(0, 1)
+    srgb = t.where(linear <= 0.0031308, linear * 12.92, 1.055 * linear ** (1 / 2.4) - 0.055)
+    colours = sorted([tuple(int(round(float(v) * 255)) for v in c) for c in srgb], key=lambda c: -sum(c))
+    return colours
+
+
+if __name__ == "__main__":
+    import sys
+
+    print(json.dumps(suggest_palette(sys.argv[1], int(sys.argv[2]) if len(sys.argv) > 2 else 6)))
