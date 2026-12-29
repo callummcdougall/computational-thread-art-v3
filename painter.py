@@ -105,6 +105,8 @@ def generate(
     hops: int = 0,
     too_dark: float = 1.0,
     power: float = 2.0,
+    sweeps: int = 0,
+    log=None,
     seed: int = 0,
 ) -> list[list]:
     """
@@ -117,36 +119,51 @@ def generate(
         keeps dark lines (for eyes, hair) from streaking across light areas such as the rest of the face.
     power: 2 = squared error. Lower (1 to 1.5) counts small errors for more, so a line is charged properly for
         slightly spoiling pixels that were already right, which squared error almost ignores.
+    sweeps: after the first run-through, redo every group this many times. The first time round, a group is chosen
+        without knowing what will later go over it; a sweep re-chooses its lines knowing all the other threads.
     Returns one [colour index, [(from node, to node), ...]] per group, in the order the lines go on.
     """
     np.random.seed(seed)
     T = oklab(srgb_to_linear(t.tensor(target, dtype=t.float32)))
     pal = srgb_to_linear(t.tensor(palette, dtype=t.float32) / 255)
-    canvas = srgb_to_linear(t.tensor(background, dtype=t.float32) / 255).expand_as(T).clone()
+    board = srgb_to_linear(t.tensor(background, dtype=t.float32) / 255).expand_as(T).clone()
     W = t.ones(T.shape[:2]) if weight is None else t.tensor(weight, dtype=t.float32)
     scale = t.tensor([lum, chroma, chroma])
     pixels, n, nodes = geo["pixels"], geo["n"], list(geo["joined"].keys())
-    position: dict[int, int] = {}  # where each colour's thread was left
     used: set[tuple[int, int, int]] = set()
-    groups = []
 
-    for k, n_max in schedule:
-        colour, lines = pal[k], []
-        i = position.get(k, int(np.random.choice(nodes)))
-        fails = 0
-        def error(lab, goal):
-            e = (((lab - goal) * scale) ** 2).sum(-1)
-            if power != 2:
-                e = (e + 1e-5) ** (power / 2)
-            return e * (1 + (too_dark - 1) * (lab[..., 0] < goal[..., 0])) if too_dark != 1 else e
+    def error(lab, goal):
+        e = (((lab - goal) * scale) ** 2).sum(-1)
+        if power != 2:
+            e = (e + 1e-5) ** (power / 2)
+        return e * (1 + (too_dark - 1) * (lab[..., 0] < goal[..., 0])) if too_dark != 1 else e
+
+    def line_pixels(i, j):
+        line = pixels[pair_to_index(i, j, n)].long()
+        keep = ~(line == 0).all(0)
+        return line[0][keep], line[1][keep]
+
+    def fill(k, n_max, i, under, through=None, above=None):
+        """
+        Adds up to n_max lines of colour k, starting from node i, on top of `under` (changed in place).
+        If threads are already known to go over this group, the finished picture is under * through + above, where
+        `through` is how much of this layer still shows per pixel and `above` is what those later threads add.
+        """
+        colour, lines, fails = pal[k], [], 0
 
         def best_from(i):
             js = geo["joined"][i]
             coords = pixels[pair_to_index(i, js, n)].long()  # [lines, 2, pixels], zero-padded
             padding = (coords == 0).all(1)
             ys, xs = coords[:, 0], coords[:, 1]
-            before = canvas[ys, xs]
-            after = before + coverage * (colour - before)
+            u = under[ys, xs]
+            step = coverage * (colour - u)
+            if through is None:
+                before, after = u, u + step
+            else:
+                th = through[ys, xs].unsqueeze(-1)
+                before = u * th + above[ys, xs]
+                after = before + step * th
             goal = T[ys, xs]
             change = error(oklab(after), goal) - error(oklab(before), goal)
             gain = -(change * W[ys, xs]).masked_fill(padding, 0).sum(-1)
@@ -170,15 +187,37 @@ def generate(
                 i = int(np.random.choice(nodes))
                 continue
             fails = 0
-            line = pixels[pair_to_index(i, j, n)].long()
-            keep = ~(line == 0).all(0)
-            yy, xx = line[0][keep], line[1][keep]
-            canvas[yy, xx] += coverage * (colour - canvas[yy, xx])
+            yy, xx = line_pixels(i, j)
+            under[yy, xx] += coverage * (colour - under[yy, xx])
             used.add((k, min(i, j), max(i, j)))
             lines.append((i, j))
             i = j + 1 if j % 2 == 0 else j - 1  # leave from the other side of the hook
-        position[k] = i
+        return lines, i
+
+    canvas = board.clone()
+    position: dict[int, int] = {}  # where each colour's thread was left
+    groups = []
+    for k, n_max in schedule:
+        lines, position[k] = fill(k, n_max, position.get(k, int(np.random.choice(nodes))), canvas)
         groups.append([k, lines])
+
+    for sweep in range(sweeps):
+        # Redo each group in turn, now knowing every thread that goes under it and over it.
+        canvas = board.clone()
+        for g, (k, n_max) in enumerate(schedule):
+            through, above = t.ones(T.shape[:2]), t.zeros_like(T)
+            for k2, later in groups[g + 1 :]:
+                for i, j in later:
+                    yy, xx = line_pixels(i, j)
+                    through[yy, xx] *= 1 - coverage
+                    above[yy, xx] = above[yy, xx] * (1 - coverage) + coverage * pal[k2]
+            old = groups[g][1]
+            for i, j in old:
+                used.discard((k, min(i, j), max(i, j)))
+            start = old[0][0] if old else int(np.random.choice(nodes))
+            groups[g][1], _ = fill(k, n_max, start, canvas, through, above)
+        if log:
+            log(sweep, sum(len(lines) for _, lines in groups), float((error(oklab(canvas), T) * W).mean()))
     return groups
 
 
@@ -230,7 +269,8 @@ def make_paint(recipe: dict, name: str, outputs: Path) -> Path:
     t0 = time.time()
     groups = generate(
         target, geo, palette, schedule, coverage=a["thread"] * x, background=background, weight=weight,
-        lum=a.get("lum", 2.0), chroma=a.get("chroma", 6.0), hops=a.get("hops", 0), too_dark=a.get("too_dark", 1.0), power=a.get("power", 2.0), seed=a.get("seed", 0),
+        lum=a.get("lum", 2.0), chroma=a.get("chroma", 6.0), hops=a.get("hops", 0), too_dark=a.get("too_dark", 1.0), power=a.get("power", 2.0), sweeps=a.get("sweeps", 0),
+        log=lambda s, n, e: print(f"sweep {s + 1}: {n} lines, error {e:.5f}", flush=True), seed=a.get("seed", 0),
     )  # fmt: skip
     groups = [g for g in groups if g[1]]
     n_lines = [sum(len(lines) for k, lines in groups if k == c) for c in range(len(palette))]

@@ -182,6 +182,17 @@ Nail counts aren't published.
   bright lines where they cross dark areas; (4) `too_dark: 3` (being darker than the source counts 3x), which stops
   dark eye and hair lines greying the face; (5) `sharpen: 200` on the source, which is what makes eyes appear at all;
   (6) a tight crop on the face with `focus` weighting; (7) more hooks and thinner thread.
+- **Refinement sweeps (`sweeps: 3`, added 29 Dec) are the biggest gain after the method itself.** After the first
+  run-through, each group of lines is re-chosen knowing every thread under and over it. At 280 hooks the face goes from
+  soft to clearly drawn (`outputs/sw280_3`, 16,126 lines). Slow: about 50 minutes for three sweeps at 280 hooks.
+- **The old method, tested fairly** (`experiments/compare_methods.py`: same sharpened crop, importance map, 400 hooks,
+  16,000 lines): much better than first thought and more vivid, and `other_colors_weighting` plus
+  `neg_penalty_multiplier` help a little, but eyes stay hollow, cream beams cross the face and the background hazes.
+  Colour error 17.6 at best against 9.6 to 9.9 for the new method. More lines (24,000) made it worse.
+- **Memory:** an old-method run at 400 hooks and x=1200 peaks at 7.4 GB; the new method at 280 hooks 2.3 GB. Nine at
+  once crashed the user's 24 GB machine. Run one or two at a time.
+- The user asked for a live page explaining the methods and variants: `docs/methods/index.html`, shown to them as the
+  artifact "Thread art methods map". Update it as results come in.
 - Things that did not help: letting the thread jump to other hooks (`hops`; continuous thread is as good), `power: 1`,
   more passes (`cycles` 12 vs 6), raising `chroma` above 6, a finer pixel grid on its own.
 - A second approach, optimising all lines at once with gradient descent and then picking the top N, was tried first.
