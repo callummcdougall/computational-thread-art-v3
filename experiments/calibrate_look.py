@@ -41,7 +41,13 @@ def score(look, data, each=False):
     for name, (groups, aspect, bg, width, target) in data.items():
         r = lab(realistic.render(groups, aspect, bg, width, look, x_out=X, supersample=2))
         m = slice(int(.05 * r.shape[0]), int(.95 * r.shape[0])), slice(int(.05 * r.shape[1]), int(.95 * r.shape[1]))
-        errs[name] = float(np.sqrt(((r - target) ** 2).sum(-1))[m].mean())
+        r, tg = r[m].reshape(-1, 3), target[m].reshape(-1, 3).copy()
+        # Photos differ in exposure and lighting (the duck was in bright sun), so first shift and scale the photo's
+        # lightness to best match the render. What is left is the difference the renderer is responsible for.
+        A = np.stack([tg[:, 0], np.ones(len(tg))], 1)
+        gain, offset = np.linalg.lstsq(A, r[:, 0], rcond=None)[0]
+        tg[:, 0] = tg[:, 0] * np.clip(gain, 0.6, 1.6) + offset
+        errs[name] = float(np.sqrt(((r - tg) ** 2).sum(-1)).mean())
     return errs if each else float(np.mean(list(errs.values())))
 
 if __name__ == "__main__":
@@ -50,9 +56,10 @@ if __name__ == "__main__":
     data = load()
     flat = dict(width=1.0, opacity=1.0, sheen=0.0, white_mix=0.0, black=0, shadow=0.0, board_lift=0)
     print("flat preview", score(flat, data, True), flush=True)
-    best, best_s = dict(realistic.LOOK), score(realistic.LOOK, data)
+    best = dict(realistic.LOOK, black=14, board_lift=4); best_s = score(best, data)
     print("start", round(best_s, 2), flush=True)
-    ranges = dict(width=(0.6, 2.2), opacity=(0.5, 1.0), sheen=(0, 0.5), white_mix=(0, 0.3), black=(0, 50), shadow=(0, 0.6), board_lift=(0, 30))
+    # How dark black thread and the board are can't be told apart from exposure, so those two stay fixed.
+    ranges = dict(width=(0.6, 2.6), opacity=(0.5, 1.0), sheen=(0, 0.5), white_mix=(0, 0.3), black=(14, 14), shadow=(0, 0.6), board_lift=(4, 4))
     for i in range(n):
         # First half: anywhere in the ranges. Second half: small changes to the best so far.
         if i < n // 2:

@@ -198,7 +198,11 @@ Nail counts aren't published.
   `../site/products_*.csv`). True digital/physical pairs, full colour on dark boards: `duck_01`, `stag_01` (rectangular
   patronus), `tiger_01`; the saved lines are read back from `outputs/NAME/NAME.svg`. `realistic.py` renders rounded,
   shiny threads with shadows (`python realistic.py NAME`), and `experiments/calibrate_look.py` fits its `LOOK`
-  settings to those pairs (log: `outputs/_logs/calib.log`; copy the BEST line into `realistic.LOOK`). Real pieces
+  settings to those pairs, but **the automatic fit was rejected** (two tries both turned everything grey: the user
+  said candidate 1 was the right direction but too washed out, and that the duck photo is sun-bleached and physical
+  pieces are rougher than the saved designs). `LOOK` is now set by eye (candidate 3: full colour, deep blacks, soft
+  rounded threads; sheets in `outputs/comparisons/realistic_vs_photos_3.jpg` and `pearl_realistic.jpg`). Biggest
+  remaining mismatch is real thread colours versus the nominal palette, and white top threads covering more. Real pieces
   are darker and less saturated than the old preview. Still to do: apply the fitted look to the paint results
   (`sw280_3`, `sw400_3`, `mona_sw3`), show close-up and from-a-distance versions, add both to the methods page, then
   ease the harshness in the algorithm itself (less sharpening, extra mid-tone threads). The user agreed ideas 1-4

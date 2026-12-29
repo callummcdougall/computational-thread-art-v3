@@ -4,7 +4,9 @@ A preview that tries to look like the finished piece in a photo, not like a diag
 The standard preview draws every thread as a flat, hard-edged stripe of pure colour. Real thread is round and slightly
 shiny, so it photographs as a soft line that is paler along its lit side, and it throws a faint shadow on whatever is
 under it. Thread colours are also never as pure as their names: "black" thread is a dark grey, "yellow" is paler than
-(255, 255, 0). The settings in `LOOK` were fitted to photos of finished pieces (see `experiments/calibrate_look.py`).
+(255, 255, 0). The settings in `LOOK` were set by eye against photos of finished pieces in `reference_photos/`. An automatic fit
+(`experiments/calibrate_look.py`) was tried and rejected: it greys everything, because the saved thread colours and
+the photos' lighting don't match and grey is the best compromise for its colour-error measure.
 
     python realistic.py NAME            # outputs/NAME/NAME_real.png, plus NAME_real_far.png (seen from a distance)
 
@@ -25,12 +27,12 @@ OUTPUTS = ROOT / "outputs"
 
 LOOK = dict(
     width=1.0,  # thread width, as a multiple of the width the piece was designed with
-    opacity=0.9,  # how much one thread hides what is under it (fuzzy edges let a little through)
-    sheen=0.25,  # how far the lit side of a thread is pushed towards white
-    white_mix=0.08,  # how far every thread colour is pushed towards white (dye is never fully saturated)
-    black=28,  # how dark "black" thread really is (0 = pure black)
-    shadow=0.25,  # darkness of the shadow each thread throws on what is beneath it
-    board_lift=10,  # how far the bare board sits above its nominal colour (it catches some light)
+    opacity=0.95,  # how much one thread hides what is under it (fuzzy edges let a little through)
+    sheen=0.14,  # how far the lit side of a thread is pushed towards white
+    white_mix=0.0,  # how far every thread colour is pushed towards white (dye is never fully saturated)
+    black=12,  # how dark "black" thread really is (0 = pure black)
+    shadow=0.3,  # darkness of the shadow each thread throws on what is beneath it
+    board_lift=3,  # how far the bare board sits above its nominal colour (it catches some light)
 )
 
 
