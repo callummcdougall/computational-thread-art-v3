@@ -193,6 +193,16 @@ Nail counts aren't published.
   once crashed the user's 24 GB machine. Run one or two at a time.
 - The user asked for a live page explaining the methods and variants: `docs/methods/index.html`, shown to them as the
   artifact "Thread art methods map". Update it as results come in.
+- **Realistic preview (in progress, 29 Dec).** The user finds the previews harsh and wants renders that look like
+  the real thing. `reference_photos/` holds 15 photos of their finished pieces (fetched from the shop image links in
+  `../site/products_*.csv`). True digital/physical pairs, full colour on dark boards: `duck_01`, `stag_01` (rectangular
+  patronus), `tiger_01`; the saved lines are read back from `outputs/NAME/NAME.svg`. `realistic.py` renders rounded,
+  shiny threads with shadows (`python realistic.py NAME`), and `experiments/calibrate_look.py` fits its `LOOK`
+  settings to those pairs (log: `outputs/_logs/calib.log`; copy the BEST line into `realistic.LOOK`). Real pieces
+  are darker and less saturated than the old preview. Still to do: apply the fitted look to the paint results
+  (`sw280_3`, `sw400_3`, `mona_sw3`), show close-up and from-a-distance versions, add both to the methods page, then
+  ease the harshness in the algorithm itself (less sharpening, extra mid-tone threads). The user agreed ideas 1-4
+  (renderer, distance view, calibration, a thread swatch card they would wind) and ruled out image generation for now.
 - Things that did not help: letting the thread jump to other hooks (`hops`; continuous thread is as good), `power: 1`,
   more passes (`cycles` 12 vs 6), raising `chroma` above 6, a finer pixel grid on its own.
 - A second approach, optimising all lines at once with gradient descent and then picking the top N, was tried first.
