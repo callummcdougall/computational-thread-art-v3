@@ -198,9 +198,10 @@ Nail counts aren't published.
 |---|---|---|---|---|
 | `pearl_paint_tight_144hooks` | 144 | 0.0005 | about 3,900 | 35 s |
 | `pearl_paint_tight` | 280 | 0.00041 | about 10,000 | 4 min |
-| `pearl_paint_tight_fine` | 400 | 0.00028 | about 15,000 | 8 min |
+| `pearl_paint_tight_fine` (best so far: `outputs/ptf_td3`) | 400 | 0.00028 | 17,500 | 8-12 min |
 | `pearl_paint`, `_144hooks`, `_fine` | same | same | full painting, not the tight crop | |
 | `mona_paint`, `_144hooks`, `_fine` | same | same | add `--set "args.shape='Ellipse'"` for a ring | |
+| `pearl_ring`, `pearl_ring_144hooks` | 280 / 144 | 0.00041 / 0.0005 | 8,700 / 4,400, on a ring (`images/pearl_sq.jpg`; the crop cuts the chin and needs redoing) | |
 
 Recipe keys: `palette` + `background` (board colour; put the same colour last in the palette), `max_lines_per_color`,
 `order` (colours counted from 1, first = goes on first in each pass: darkest first works), `cycles`, `thread`,
