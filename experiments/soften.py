@@ -46,6 +46,15 @@ J = dict(HER, **IMP, jiggle=0.3)
 FINE = [[0, 1.0], [0.005, 1], [0.015, 1]]
 B31 = dict(J, spread=FINE, n_nodes=560, thread=0.00045, max_lines_per_color=[4000] * 5)
 F2 = dict(FULL, jiggle=0.3, spread=FINE, chroma=6.0, brighten=1.2, palette=HER5[:3] + [(70, 115, 195)] + HER5[4:])
+MONA = dict(B31, filename="mona_ring.jpg", w_filename="mona_ring_w.png")
+M24 = dict(MONA, cycles=24)
+G24 = dict(M24, filename="mona_ring_graded.jpg")
+TD = dict(G24, top_down=True, sweeps=0)
+BLK = dict(max_lines_per_color=[4000, 4000, 4000, 4000, 12000])
+TDB = dict(TD, **BLK)
+R67 = dict(TDB, cycles=6)
+PEARL = dict(filename="pearl_ring.jpg", w_filename="pearl_ring_w.png")
+CAP6 = dict(max_lines_per_color=[6000, 6000, 6000, 6000, 12000])
 NEW = {  # name: changes to recipes/pearl_paint_tight.json
     "s_soft": SOFT,
     "s_soft_td": dict(SOFT, too_dark=1.5, sharpen=60),
@@ -97,12 +106,72 @@ NEW = {  # name: changes to recipes/pearl_paint_tight.json
     "f2_light": F2,
     "f2_light_c24": dict(F2, cycles=24),
     "f2_light_thick": dict(F2, thread=0.0006, max_lines_per_color=[3500] * 5),
+    # Round 10 (small): Mona Lisa in her framing (images/mona_ring.jpg), where her photo is of her best version.
+    "m_base": MONA,
+    "m_c24": dict(MONA, cycles=24),
+    "m_c24_blacklast": dict(MONA, cycles=24, order=[1, 2, 3, 4, 5]),
+    "m_c100": dict(MONA, cycles=100),
+    "m_c24_green": dict(MONA, cycles=24, palette=HER5[:3] + [(95, 125, 100)] + HER5[4:]),
+    "m_c24_thick": dict(MONA, cycles=24, thread=0.0007, max_lines_per_color=[2500] * 5),
+    # Round 11 (small): the Mona Lisa is a dark painting and her piece is far lighter, so lift the source's mid-tones
+    # (gamma, which does not clip highlights the way plain brightening did in 35) and mute its orange.
+    "m_g6": dict(M24, gamma=0.6),
+    "m_g6_s6": dict(M24, gamma=0.6, boost=[1.0, 0.6]),
+    "m_g45_s6": dict(M24, gamma=0.45, boost=[1.0, 0.6]),
+    "m_g6_s6_blacklast": dict(M24, gamma=0.6, boost=[1.0, 0.6], order=[1, 2, 3, 4, 5]),
+    "m_g6_s6_thick": dict(M24, gamma=0.6, boost=[1.0, 0.6], thread=0.0007, max_lines_per_color=[2500] * 5),
+    "m_g6_s6_c6": dict(M24, gamma=0.6, boost=[1.0, 0.6], cycles=6),
+    # Round 12 (small): source colour-edited towards her piece (experiments/grade_source.py -> images/mona_ring_graded.jpg).
+    "g_c24": G24,
+    "g_c6": dict(G24, cycles=6),
+    "g70_c24": dict(G24, filename="mona_ring_graded70.jpg"),
+    "g_c24_blacklast": dict(G24, order=[1, 2, 3, 4, 5]),
+    "g_c24_green": dict(G24, palette=HER5[:4] + [(95, 125, 100)] + HER5[4:], order=[6, 5, 4, 3, 2, 1], max_lines_per_color=[4000] * 6),
+    "g_c24_sharp": dict(G24, sharpen=60),
+    # Round 13 (small): top-down (best lines on top, weak ones buried) and a cut-off for lines that barely help.
+    "td_c24": TD,
+    "td_c6": dict(TD, cycles=6),
+    "td_c24_min": dict(TD, min_gain=0.05),
+    "td_c24_x400": dict(TD, x=400),
+    "td_c24_sharp": dict(TD, spread=[[0, 3.0], [0.005, 1], [0.015, 1]]),
+    "fwd_c24_min": dict(G24, min_gain=0.1),
+    # Round 14 (small): as round 13 with enough black allowed (it was running out, and blue + red stood in for it).
+    "td_blk": dict(TD, **BLK),
+    "td_blk_c6": dict(TD, **BLK, cycles=6),
+    "td_blk_min02": dict(TD, **BLK, min_gain=0.02),
+    "fwd_blk_min05": dict(G24, **BLK, min_gain=0.05),
+    "fwd_blk_min03": dict(G24, **BLK, min_gain=0.03),
+    "td_blk_g70": dict(TD, **BLK, filename="mona_ring_graded70.jpg"),
+    # Round 15 (small): score lines by average benefit per pixel (as the old method does), not total benefit.
+    "td_len1": dict(TDB, length_power=1.0),
+    "td_len05": dict(TDB, length_power=0.5),
+    "td_len1_lemon": dict(TDB, length_power=1.0, palette=[HER5[0], (240, 200, 30)] + HER5[2:]),
+    "td_len1_darkwood": dict(TDB, length_power=1.0, background=[170, 130, 90]),
+    "fwd_len1_min03": dict(G24, **BLK, length_power=1.0, min_gain=0.03),
+    "td_len1_c6": dict(TDB, length_power=1.0, cycles=6),
+    # Round 16 (small): the (67) recipe on four further edits of the Mona Lisa source (lighter / different colour balance).
+    "e1_light": dict(R67, filename="mona_e1_light.jpg"),
+    "e2_liftdark": dict(R67, filename="mona_e2_liftdark.jpg"),
+    "e3_pale": dict(R67, filename="mona_e3_pale.jpg"),
+    "e4_cool": dict(R67, filename="mona_e4_cool.jpg"),
+    "e3_pale_darkwood": dict(R67, filename="mona_e3_pale.jpg", background=[170, 130, 90]),
+    # Round 17 (small): the (67) recipe on Girl with a Pearl Earring, her framing.
+    "p_td": dict(R67, **PEARL),
+    "p_td_len1": dict(R67, **PEARL, length_power=1.0),
+    "p_td_c12": dict(R67, **PEARL, cycles=12),
+    "p_td_blue": dict(R67, **PEARL, palette=HER5[:3] + [(70, 115, 195)] + HER5[4:]),
+    # Round 18 (small): much bolder edits (hair mid-grey / red-brown), white allowed more lines, and black limited.
+    "e5_bold": dict(R67, **CAP6, filename="mona_e5_bold.jpg"),
+    "e6_warmhair": dict(R67, **CAP6, filename="mona_e6_warmhair.jpg"),
+    "e6_warmhair_blk5": dict(R67, filename="mona_e6_warmhair.jpg", max_lines_per_color=[6000, 6000, 6000, 6000, 5000]),
+    "e1_light_blk5": dict(R67, filename="mona_e1_light.jpg", max_lines_per_color=[6000, 6000, 6000, 6000, 5000]),
 }
+HER_PHOTO = {"pearl_ring.jpg": "abakumova_pearl.webp", "mona_ring.jpg": "her/mona_ring_photo.png", "mona_ring_graded.jpg": "her/mona_ring_photo.png", "mona_ring_graded70.jpg": "her/mona_ring_photo.png", "mona_e1_light.jpg": "her/mona_ring_photo.png", "mona_e2_liftdark.jpg": "her/mona_ring_photo.png", "mona_e3_pale.jpg": "her/mona_ring_photo.png", "mona_e4_cool.jpg": "her/mona_ring_photo.png", "mona_e5_bold.jpg": "her/mona_ring_photo.png", "mona_e6_warmhair.jpg": "her/mona_ring_photo.png"}
 # Every attempt has a number, in the order tried, so it can be referred to by number.
 ORDER = ["sw280_3", "s_soft", "s_soft_td", "s_thin", "s_prim", "s_prim_cyc", "s_prim_thin", "_quick_spread", "a_spread", "a_spread_prim",
          "a_spread_thin", "a_spread_wide", "a_spread_sw", "os_plain", "os_prim", "a_sw_prim", "a_sw_nofocus", "h_wood", "h_wood_imp",
          "h_wood_imp_mix", "h_wood_imp_sharp", "h_black_imp", "h_wood_p7", "f_her", "f_her_blue", "f_her_six", "j_base", "j_fine",
-         "j_fine_sharp", "j_fine_black", "j_fine_hooks", "j_fine_imp", "w_c24", "w_c100", "w_light", "w_darkwood", "w_c24_light", "w_blue", "f2_light", "f2_light_c24", "f2_light_thick"]  # fmt: skip
+         "j_fine_sharp", "j_fine_black", "j_fine_hooks", "j_fine_imp", "w_c24", "w_c100", "w_light", "w_darkwood", "w_c24_light", "w_blue", "f2_light", "f2_light_c24", "f2_light_thick", "m_base", "m_c24", "m_c24_blacklast", "m_c100", "m_c24_green", "m_c24_thick", "m_g6", "m_g6_s6", "m_g45_s6", "m_g6_s6_blacklast", "m_g6_s6_thick", "m_g6_s6_c6", "g_c24", "g_c6", "g70_c24", "g_c24_blacklast", "g_c24_green", "g_c24_sharp", "td_c24", "td_c6", "td_c24_min", "td_c24_x400", "td_c24_sharp", "fwd_c24_min", "td_blk", "td_blk_c6", "td_blk_min02", "fwd_blk_min05", "fwd_blk_min03", "td_blk_g70", "td_len1", "td_len05", "td_len1_lemon", "td_len1_darkwood", "fwd_len1_min03", "td_len1_c6", "e1_light", "e2_liftdark", "e3_pale", "e4_cool", "e3_pale_darkwood", "p_td", "p_td_len1", "p_td_c12", "p_td_blue", "e5_bold", "e6_warmhair", "e6_warmhair_blk5", "e1_light_blk5"]  # fmt: skip
 NUM = {name: i + 1 for i, name in enumerate(ORDER)}
 
 
@@ -122,14 +191,14 @@ def sheet(names, path, extra=(), cols=4, h=640):
     out.save(path, quality=86)
 
 
-def score_her(name):
+def score_her(name, photo="abakumova_pearl.webp"):
     """Colour difference from Abakumova's own piece (photo aligned to images/pearl_ring.jpg), blurred, inside the ring."""
     from PIL import Image
     from scipy import ndimage as nd
     from skimage import color as skc
 
     out = Image.open(make.OUTPUTS / name / f"{name}.png").convert("RGB").resize((400, 400), Image.LANCZOS)
-    her = Image.open(make.OUTPUTS / "_logs" / "abakumova_pearl.webp").convert("RGB").resize((400, 400), Image.LANCZOS)
+    her = Image.open(make.OUTPUTS / "_logs" / photo).convert("RGB").resize((400, 400), Image.LANCZOS)
     a, b = [skc.rgb2lab(nd.gaussian_filter(np.asarray(im).astype(float) / 255, (4, 4, 0))) for im in (out, her)]
     yy, xx = np.mgrid[:400, :400]
     m = ((xx - 200) ** 2 + (yy - 200) ** 2) < 180**2
@@ -173,4 +242,4 @@ if __name__ == "__main__":
             make.make(f"_exp_{name}", name)
     finally:
         path.unlink()
-    print(f"({NUM[name]})", name, f"{time.time() - t0:.0f}s", out.getvalue().strip().splitlines()[-1][:120], cm.score(name) if "ring" not in recipe["args"]["filename"] else score_her(name), flush=True)
+    print(f"({NUM[name]})", name, f"{time.time() - t0:.0f}s", out.getvalue().strip().splitlines()[-1][:120], cm.score(name) if recipe["args"]["filename"] not in HER_PHOTO else score_her(name, HER_PHOTO[recipe["args"]["filename"]]), flush=True)

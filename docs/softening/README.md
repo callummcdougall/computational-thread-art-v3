@@ -96,10 +96,127 @@ Close-up finding: her threads are thicker and fewer than ours, with bright white
 |---|---|---|---|---|---|
 | 33 | w_c24 | colours woven in 24 rounds (was 6) | 11,794 | 11.5 / 0.91 | Uses many more lines; more red in the face; busier, not clearly better |
 | 34 | w_c100 | 100 rounds | 13,142 | 11.7 / 0.90 | As (33), slightly messier |
-| 35 | w_light | source brightened 1.25x | 9,606 | 14.5 / 0.92 | Clean bright face, closest to hers in the face (score is hurt by overall brightness) |
+| 35 | w_light | source brightened 1.25x | 9,606 | 14.5 / 0.92 | Rejected by eye: stark and binary again. Multiplying brightness clips the highlights. Use `gamma` instead |
 | 36 | w_darkwood | darker board (150,110,75) | 8,597 | 10.8 / 0.92 | Darker and heavier; no more white in the face |
 | 37 | w_c24_light | 24 rounds + brightened | 13,199 | 13.6 / 0.92 | Bright face with more red; busy |
 | 38 | w_blue | lighter blue thread | 7,820 | 10.4 / 0.92 | Best score; scarf closer to hers |
 
 How results are shown: `experiments/fairview.py NAME` makes a photo-like view (realistic threads, shrunk to the size
 of her web photos) and a headband close-up. The plain previews exaggerate stray lines.
+
+(39)-(41) f2_light, f2_light_c24, f2_light_thick: full-size runs on the brightened source, stopped unfinished after (35) was rejected.
+
+# Mona Lisa (rounds 10 onward)
+
+Switched subject because her web photo of the Pearl Earring is a weaker version of her piece. Source `images/mona_ring.jpg`
+(her framing: the painting cropped, no stretch), importance map `mona_ring_w.png`. Small trials: 280 hooks, x=280,
+thread 0.00045, her five threads on wood. Scores are against her piece (colour error / tone match); judge by eye first.
+
+## Round 10: the painting as it is. Sheet `mona_round10_small.jpg`
+
+| No. | Name | What changed | Lines | Score | Verdict |
+|---|---|---|---|---|---|
+| 42 | m_base | (31) recipe on the Mona Lisa | 7,384 | 11.8 / 0.91 | Scratchy |
+| 43 | m_c24 | 24 rounds | | 12.3 / 0.91 | Good from a distance, nice gradients |
+| 44 | m_c24_blacklast | black goes on last | | 12.7 / 0.91 | As (43) |
+| 45 | m_c100 | 100 rounds | | 12.3 / 0.91 | As (43) |
+| 46 | m_c24_green | green thread added | | 13.1 / 0.91 | As (43) |
+| 47 | m_c24_thick | thicker thread | | 14.5 / 0.85 | Bad |
+
+All far too dark and orange; white thread hardly used (0-7 lines). The painting is too dark and warm for these threads.
+
+## Round 11: lifting mid-tones (`gamma`) and saturation. Sheet `mona_round11_small.jpg`
+
+| No. | Name | What changed from (43) | Score | Verdict |
+|---|---|---|---|---|
+| 48 | m_g6 | gamma 0.6 | 11.0 / 0.94 | |
+| 49 | m_g6_s6 | + saturation 0.6 | 9.5 / 0.94 | |
+| 50 | m_g45_s6 | gamma 0.45 | 8.3 / 0.94 | |
+| 51 | m_g6_s6_blacklast | black last | 10.6 / 0.94 | |
+| 52 | m_g6_s6_thick | thicker thread | 10.9 / 0.91 | |
+| 53 | m_g6_s6_c6 | 6 rounds | 7.3 / 0.94 | |
+
+White is used again, but everything goes blue-grey, messy and low contrast.
+
+## Round 12: source colour-edited toward her piece. Sheet `mona_round12_small.jpg`, sources `mona_graded_sources.jpg`
+
+`experiments/grade_source.py` fits a smooth colour mapping from the blurred painting to her blurred photo and applies it
+to the sharp painting: `images/mona_ring_graded.jpg` (full strength), `mona_ring_graded70.jpg` (70%).
+
+| No. | Name | What changed | Lines | Score | Verdict |
+|---|---|---|---|---|---|
+| 54 | g_c24 | (43) on the edited source | 11,183 | 11.0 / 0.94 | Cluttered, too blue |
+| 55 | g_c6 | 6 rounds | 8,007 | 7.3 / 0.94 | |
+| 56 | g70_c24 | 70% edit | | 9.5 / 0.93 | |
+| 57 | g_c24_blacklast | black last | | 11.8 / 0.93 | |
+| 58 | g_c24_green | green thread | 16,069 | 9.1 / 0.93 | |
+| 59 | g_c24_sharp | sharpen | | 10.9 / 0.94 | |
+
+Black and blue both hit the 4,000-line limit, so blue stood in for black.
+
+## Round 13: best lines on top (`top_down`) and a cut-off for weak lines (`min_gain`). Sheet `mona_round13_small.jpg`
+
+Until here the painter put its first (best) lines at the bottom and its last (weakest) on top, the reverse of the older
+method. `top_down` chooses the top thread first; each later line goes under everything chosen so far and is only judged
+where the board still shows through. `min_gain` stops a colour's turn when its best line is worth less than that
+fraction of the best line it has had.
+
+| No. | Name | What changed from (54) | Lines | Score | Verdict |
+|---|---|---|---|---|---|
+| 60 | td_c24 | top-down | 13,426 | 13.9 / 0.87 | Clutter gone, clear eyes/nose/mouth. Purple hair, yellow face |
+| 61 | td_c6 | top-down, 6 rounds | 11,823 | 10.9 / 0.90 | As (60) |
+| 62 | td_c24_min | top-down, cut-off 5% | 3,410 | 13.0 / 0.84 | Stops too early |
+| 63 | td_c24_x400 | finer grid | 13,711 | 14.0 / 0.87 | No visible change |
+| 64 | td_c24_sharp | sharpen | 13,787 | 14.1 / 0.87 | No visible change |
+| 65 | fwd_c24_min | usual order, cut-off 10% | 2,448 | 7.9 / 0.89 | Sparse, clean, pale face, black hair. Thin and scratchy |
+
+## Round 14: enough black allowed (12,000). Sheet `mona_round14_small.jpg`
+
+| No. | Name | What changed | Lines (white, yellow, red, blue, black) | Score | Verdict |
+|---|---|---|---|---|---|
+| 66 | td_blk | top-down, 24 rounds | 24,100 (3659, 3673, 2446, 2322, 12000) | 9.0 / 0.94 | Still purple hair: short turns let red and blue into the hair before black covers it |
+| 67 | td_blk_c6 | top-down, 6 rounds | 21,612 (3608, 3497, 1876, 2397, 10234) | 5.8 / 0.96 | **Best so far.** Black hair, clean face, smooth gradients. Too dark overall |
+| 68 | td_blk_min02 | top-down, cut-off 2% | 5,340 | 8.5 / 0.93 | Purple |
+| 69 | fwd_blk_min05 | usual order, cut-off 5% | 4,716 | 7.6 / 0.94 | Blurry face |
+| 70 | fwd_blk_min03 | usual order, cut-off 3% | 5,189 | 6.8 / 0.95 | Blurry, busy face |
+| 71 | td_blk_g70 | top-down on the 70% edit | 22,494 | 10.8 / 0.91 | Orange face returns |
+
+For top-down, fewer rounds is better (the opposite of the usual order).
+
+## Round 15: score lines by average benefit per pixel (`length_power`), as the older method does. Sheet `mona_round15_small.jpg`
+
+| No. | Name | What changed from (66) | Lines | Score | Verdict |
+|---|---|---|---|---|---|
+| 72 | td_len1 | per-length | 23,483 | 8.7 / 0.94 | Same as (66) |
+| 73 | td_len05 | half-way | 23,839 | 8.8 / 0.94 | Same |
+| 74 | td_len1_lemon | stronger yellow thread (240,200,30) | 22,328 | 9.3 / 0.94 | Face more yellow. Worse |
+| 75 | td_len1_darkwood | darker board (170,130,90) | 22,347 | 6.4 / 0.96 | No purple; white lines appear in hair and background. Heavy |
+| 76 | fwd_len1_min03 | usual order, per-length, cut-off 3% | 5,827 | 7.0 / 0.95 | Pale, soft, blurry face |
+| 77 | td_len1_c6 | per-length, 6 rounds | 21,736 | 5.7 / 0.96 | Same as (67) |
+
+Per-length scoring makes almost no difference; it is not the cause of the dark scratches across the forehead.
+
+## Round 16: (67) recipe on further edits of the source. Sheet `mona_round16_small.jpg`, sources `mona_edits.jpg`
+
+| No. | Name | Source edit | Lines (white, yellow, red, blue, black) | Score | Verdict |
+|---|---|---|---|---|---|
+| 78 | e1_light | lighter mid-tones | 18,090 (3996, 3679, 2059, 3333, 5023) | 5.7 / 0.96 | Slightly lighter face than (67), same character |
+| 79 | e2_liftdark | darks lifted | 17,522 (3996, 3685, 2070, 3451, 4320) | 5.7 / 0.96 | As (78) |
+| 80 | e3_pale | lighter, paler, less yellow | 15,620 (3996, 3612, 1648, 3513, 2851) | 6.6 / 0.96 | Pale face at last, but lilac tint and washed-out features |
+| 81 | e4_cool | as (80), cooler shadows | 15,328 (3996, 3447, 1576, 3695, 2614) | 7.9 / 0.95 | Too blue |
+| 82 | e3_pale_darkwood | (80) on darker board | 20,738 (3996, 3996, 2687, 3975, 6084) | 6.6 / 0.96 | Best face tone of the round; white and yellow both at their limit |
+
+White now hits its 4,000 limit in every run, and black drops by half or more. Hair and background are still near-black.
+
+# Girl with a Pearl Earring with the new method
+
+## Round 17: (67) recipe on `pearl_ring.jpg`. Sheet `pearl_round17_small.jpg`
+
+| No. | Name | What changed | Lines | Score | Verdict |
+|---|---|---|---|---|---|
+| 83 | p_td | top-down, 6 rounds, black up to 12,000 | 26,879 | 10.6 / 0.85 | Far cleaner than (31): defined lips, nose, pearl, collar; solid background. Dark band through the eyes; dark lines over the cheek and jaw |
+| 84 | p_td_len1 | per-length scoring | 26,729 | 11.1 / 0.87 | As (83) |
+| 85 | p_td_c12 | 12 rounds | 27,350 | 12.5 / 0.84 | Red-purple background. Worse |
+| 86 | p_td_blue | lighter blue thread | 27,265 | 10.0 / 0.86 | As (83), scarf a little closer |
+
+Scores here are against her weaker web photo and are not a good guide. Black hits its 12,000 limit in all four.

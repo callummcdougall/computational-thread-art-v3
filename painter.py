@@ -69,7 +69,7 @@ def geometry(x: int, y: int, n_nodes: int, shape: str, critical_fracs=(0.14, 0.0
     )
 
 
-def load_target(path: Path, x: int, y: int, boost: tuple[float, float] | None = None, sharpen: float = 0, brighten: float = 1) -> np.ndarray:
+def load_target(path: Path, x: int, y: int, boost: tuple[float, float] | None = None, sharpen: float = 0, brighten: float = 1, gamma: float = 1) -> np.ndarray:
     """
     The source as floats in 0..1, [y, x, 3]. `boost` = (contrast, saturation) multipliers, e.g. (1.15, 1.4).
     `sharpen` = percent of unsharp mask (e.g. 150), which makes eyes and mouths stand out more.
@@ -83,7 +83,8 @@ def load_target(path: Path, x: int, y: int, boost: tuple[float, float] | None = 
         im = ImageEnhance.Color(ImageEnhance.Contrast(im).enhance(boost[0])).enhance(boost[1])
     if brighten != 1:
         im = ImageEnhance.Brightness(im).enhance(brighten)
-    return np.asarray(im).astype(np.float32) / 255
+    out = np.asarray(im).astype(np.float32) / 255
+    return out**gamma if gamma != 1 else out  # below 1 lifts the mid-tones without clipping the highlights
 
 
 def focus_weight(x: int, y: int, cx: float, cy: float, radius: float, strength: float) -> np.ndarray:
@@ -109,6 +110,9 @@ def generate(
     power: float = 2.0,
     sweeps: int = 0,
     spread: list | None = None,
+    top_down: bool = False,
+    min_gain: float = 0.0,
+    length_power: float = 0.0,
     log=None,
     seed: int = 0,
 ) -> list[list]:
@@ -129,6 +133,16 @@ def generate(
         With blurring, a thread is judged by what it does to the average colour of its neighbourhood, so a mid-grey
         area gets threads in proportion (some black, some white, side by side) instead of all or none, and a line
         close to one just drawn is worth less. Without it (None), every pixel is compared on its own.
+    top_down: choose the lines from the top of the pile downwards. The first line chosen (the one that helps most) is
+        the top thread; each later line goes underneath everything chosen so far, so it only shows where it is not
+        yet covered. The most useful lines end up fully visible and the marginal ones get buried. (The usual way is the
+        reverse: first chosen is at the bottom, and the late, marginal lines lie on top of everything.) Not combined
+        with sweeps. The result is still returned in the order the lines go on the board (last chosen first).
+    length_power: 0 = score a line by its total benefit, which favours long lines even if much of their length does
+        nothing or mild harm. 1 = score by average benefit per pixel crossed, as the older method does, so a line has
+        to be good along its whole length. Values between blend the two.
+    min_gain: stop a pass once the best line available helps less than this fraction of the best line that colour
+        has had. 0 = keep adding lines while they help at all.
     Returns one [colour index, [(from node, to node), ...]] per group, in the order the lines go on.
     """
     np.random.seed(seed)
@@ -179,7 +193,10 @@ def generate(
         `through` is how much of this layer still shows per pixel and `above` is what those later threads add.
         """
         colour, lines, fails = pal[k], [], 0
-        finished = lambda: under if through is None else under * through.unsqueeze(-1) + above
+        if top_down:
+            finished = lambda: under + clear.unsqueeze(-1) * board
+        else:
+            finished = lambda: under if through is None else under * through.unsqueeze(-1) + above
         G = slope(finished()) if spread else None
 
         def best_from(i):
@@ -189,10 +206,17 @@ def generate(
             ys, xs = coords[:, 0], coords[:, 1]
             u = under[ys, xs]
             step = coverage * (colour - u)
+            if top_down:
+                # The line goes under everything so far: it replaces that share of the board which still shows.
+                step = coverage * clear[ys, xs].unsqueeze(-1) * (colour - board[ys, xs])
+                before = u + clear[ys, xs].unsqueeze(-1) * board[ys, xs]
+                after = before + step
             if spread:
                 if through is not None:
                     step = step * through[ys, xs].unsqueeze(-1)
                 gain = -(G[ys, xs] * step).sum(-1).masked_fill(padding, 0).sum(-1)
+            elif top_down:
+                pass
             elif through is None:
                 before, after = u, u + step
             else:
@@ -203,6 +227,8 @@ def generate(
                 goal = T[ys, xs]
                 change = error(oklab(after), goal) - error(oklab(before), goal)
                 gain = -(change * W[ys, xs]).masked_fill(padding, 0).sum(-1)
+            if length_power:
+                gain = gain / (~padding).sum(-1).clamp(min=1).float() ** length_power
             for q, j in enumerate(js.tolist()):
                 if (k, min(i, j), max(i, j)) in used:
                     gain[q] = -1e9  # the same thread twice on one line adds nothing
@@ -215,8 +241,9 @@ def generate(
                 g2, j2 = best_from(i2)
                 if g2 > max(g, 0) * 1.15:
                     g, j, i = g2, j2, i2
-            if g <= 0:
-                # Nothing from this node helps. Try from somewhere else a few times, then end this pass.
+            best_gain[k] = max(best_gain.get(k, 0.0), g)
+            if g <= min_gain * best_gain[k]:
+                # Nothing from this node helps (enough). Try from somewhere else a few times, then end this pass.
                 fails += 1
                 if fails > patience:
                     break
@@ -224,7 +251,11 @@ def generate(
                 continue
             fails = 0
             yy, xx = line_pixels(i, j)
-            under[yy, xx] += coverage * (colour - under[yy, xx])
+            if top_down:
+                under[yy, xx] += coverage * clear[yy, xx].unsqueeze(-1) * colour
+                clear[yy, xx] *= 1 - coverage
+            else:
+                under[yy, xx] += coverage * (colour - under[yy, xx])
             used.add((k, min(i, j), max(i, j)))
             lines.append((i, j))
             if spread:
@@ -232,9 +263,17 @@ def generate(
             i = j + 1 if j % 2 == 0 else j - 1  # leave from the other side of the hook
         return lines, i
 
-    canvas = board.clone()
+    best_gain: dict[int, float] = {}
     position: dict[int, int] = {}  # where each colour's thread was left
     groups = []
+    if top_down:
+        # `canvas` holds what the threads chosen so far add; `clear` is how much of the board still shows through them.
+        canvas, clear = t.zeros_like(board), t.ones(T.shape[:2])
+        for k, n_max in schedule:
+            lines, position[k] = fill(k, n_max, position.get(k, int(np.random.choice(nodes))), canvas)
+            groups.append([k, lines])
+        return [[k, [(j, i) for i, j in reversed(lines)]] for k, lines in reversed(groups)]
+    canvas = board.clone()
     for k, n_max in schedule:
         lines, position[k] = fill(k, n_max, position.get(k, int(np.random.choice(nodes))), canvas)
         groups.append([k, lines])
@@ -295,7 +334,7 @@ def make_paint(recipe: dict, name: str, outputs: Path) -> Path:
     x = a["x"]
     y = int(round(x * source.height / source.width))
     geo = geometry(x, y, a["n_nodes"], a.get("shape", "Rectangle"), a.get("critical_fracs", (0.14, 0.07)), jiggle=a.get("jiggle", 0.0))
-    target = load_target(ROOT / "images" / a["filename"], x, y, a.get("boost"), a.get("sharpen", 0), a.get("brighten", 1))
+    target = load_target(ROOT / "images" / a["filename"], x, y, a.get("boost"), a.get("sharpen", 0), a.get("brighten", 1), a.get("gamma", 1))
 
     weight = None
     if a.get("w_filename"):  # same convention as thread recipes: dark = important
@@ -314,7 +353,7 @@ def make_paint(recipe: dict, name: str, outputs: Path) -> Path:
     t0 = time.time()
     groups = generate(
         target, geo, palette, schedule, coverage=a["thread"] * x, background=background, weight=weight,
-        lum=a.get("lum", 2.0), chroma=a.get("chroma", 6.0), hops=a.get("hops", 0), too_dark=a.get("too_dark", 1.0), power=a.get("power", 2.0), sweeps=a.get("sweeps", 0), spread=a.get("spread"),
+        lum=a.get("lum", 2.0), chroma=a.get("chroma", 6.0), hops=a.get("hops", 0), too_dark=a.get("too_dark", 1.0), power=a.get("power", 2.0), sweeps=a.get("sweeps", 0), spread=a.get("spread"), top_down=a.get("top_down", False), min_gain=a.get("min_gain", 0.0), length_power=a.get("length_power", 0.0),
         log=lambda s, n, e: print(f"sweep {s + 1}: {n} lines, error {e:.5f}", flush=True), seed=a.get("seed", 0),
     )  # fmt: skip
     groups = [g for g in groups if g[1]]
