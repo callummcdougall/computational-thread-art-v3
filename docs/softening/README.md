@@ -58,3 +58,48 @@ Sheet: `soften_round5_small.jpg`.
 - Removing them alone makes the picture muddy. Judging each line by its effect on the blurred picture ("area of
   effect"), together with refinement sweeps, gets softness and brightness together.
 - Pure-colour palettes, thinner thread and more interleaving matter much less than those two.
+
+## Numbers
+
+Every attempt has a number (order tried), set in `ORDER` in `experiments/soften.py`: (1) sw280_3, (2) s_soft,
+(3) s_soft_td, (4) s_thin, (5) s_prim, (6) s_prim_cyc, (7) s_prim_thin, (8) _quick_spread, (9) a_spread,
+(10) a_spread_prim, (11) a_spread_thin, (12) a_spread_wide, (13) a_spread_sw, (14) os_plain, (15) os_prim,
+(16) a_sw_prim, (17) a_sw_nofocus, (18) h_wood, (19) h_wood_imp, (20) h_wood_imp_mix, (21) h_wood_imp_sharp,
+(22) h_black_imp, (23) h_wood_p7, then as listed below.
+
+## Round 6: her recipe at full size (280 hooks, x=400, thread 0.00035, 2 sweeps, about 50 minutes each)
+
+Sheets: `full_round6.jpg` (photo-like view), `full_round6_zoom.jpg` (headband close-up beside hers).
+
+| No. | Name | What changed | Lines | Score vs hers | Verdict |
+|---|---|---|---|---|---|
+| 24 | f_her | (20) at full size | 13,367 | 11.3 / 0.92 | In the photo-like view, the same class as hers. Dark band through the eyes; fan across the collar |
+| 25 | f_her_blue | lighter blue thread (70,115,195) | 12,387 | 11.0 / 0.93 | Closest scarf colour |
+| 26 | f_her_six | light blue added as a sixth thread | 14,121 | 11.1 / 0.92 | Most variation in the scarf |
+
+Close-up finding: her threads are thicker and fewer than ours, with bright white on top. Ours is a fine even mesh.
+
+## Round 7: small trials (200 hooks unless said), hook jiggle 0.3 and fine-detail weight
+
+| No. | Name | What changed from (19) | Lines | Score vs hers | Verdict |
+|---|---|---|---|---|---|
+| 27 | j_base | hook jiggle | 5,116 | 11.3 / 0.91 | No visible change; fans from single hooks remain |
+| 28 | j_fine | + unblurred comparison weighted 1.0 instead of 0.3 | 6,129 | 11.4 / 0.90 | Far eye a little clearer; teeth and highlights still missing |
+| 29 | j_fine_sharp | + sharpen 80 | 6,133 | 11.0 / 0.90 | Slightly crisper mouth |
+| 30 | j_fine_black | (28) on black board | 6,386 | 11.3 / 0.90 | Busier, darker face |
+| 31 | j_fine_hooks | (28) with 280 hooks, thread 0.00045 | 8,259 | 10.8 / 0.91 | Best of the round: finer texture |
+| 32 | j_fine_imp | (28) with importance gain 20 | 6,538 | 12.1 / 0.88 | Worse: crowds the face |
+
+## Round 8: small trials on (31). Sheet `soften_round8_small.jpg` (photo-like view)
+
+| No. | Name | What changed from (31) | Lines | Score vs hers | Verdict |
+|---|---|---|---|---|---|
+| 33 | w_c24 | colours woven in 24 rounds (was 6) | 11,794 | 11.5 / 0.91 | Uses many more lines; more red in the face; busier, not clearly better |
+| 34 | w_c100 | 100 rounds | 13,142 | 11.7 / 0.90 | As (33), slightly messier |
+| 35 | w_light | source brightened 1.25x | 9,606 | 14.5 / 0.92 | Clean bright face, closest to hers in the face (score is hurt by overall brightness) |
+| 36 | w_darkwood | darker board (150,110,75) | 8,597 | 10.8 / 0.92 | Darker and heavier; no more white in the face |
+| 37 | w_c24_light | 24 rounds + brightened | 13,199 | 13.6 / 0.92 | Bright face with more red; busy |
+| 38 | w_blue | lighter blue thread | 7,820 | 10.4 / 0.92 | Best score; scarf closer to hers |
+
+How results are shown: `experiments/fairview.py NAME` makes a photo-like view (realistic threads, shrunk to the size
+of her web photos) and a headband close-up. The plain previews exaggerate stray lines.

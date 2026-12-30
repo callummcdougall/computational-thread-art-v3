@@ -42,6 +42,10 @@ HER = dict(SOFT, spread=SPREAD, sweeps=1, filename="pearl_ring.jpg", shape="Elli
            palette=HER5, order=[5, 4, 3, 2, 1], background=WOOD, max_lines_per_color=[2500] * 5)
 IMP = dict(w_filename="pearl_ring_w.png", w_floor=1.0, w_gain=8.0)
 FULL = dict(HER, **IMP, chroma=3.0, sweeps=2, n_nodes=560, x=400, thread=0.00035, max_lines_per_color=[6000] * 5)
+J = dict(HER, **IMP, jiggle=0.3)
+FINE = [[0, 1.0], [0.005, 1], [0.015, 1]]
+B31 = dict(J, spread=FINE, n_nodes=560, thread=0.00045, max_lines_per_color=[4000] * 5)
+F2 = dict(FULL, jiggle=0.3, spread=FINE, chroma=6.0, brighten=1.2, palette=HER5[:3] + [(70, 115, 195)] + HER5[4:])
 NEW = {  # name: changes to recipes/pearl_paint_tight.json
     "s_soft": SOFT,
     "s_soft_td": dict(SOFT, too_dark=1.5, sharpen=60),
@@ -75,7 +79,47 @@ NEW = {  # name: changes to recipes/pearl_paint_tight.json
     "f_her": FULL,
     "f_her_blue": dict(FULL, palette=HER5[:3] + [(70, 115, 195)] + HER5[4:]),
     "f_her_six": dict(FULL, palette=HER5[:3] + [(120, 165, 220)] + HER5[3:], order=[6, 5, 3, 2, 4, 1], max_lines_per_color=[6000] * 6),
+    # Round 7 (small): hook jiggle, and more weight on fine detail so small light things (teeth, eye whites) survive.
+    "j_base": J,
+    "j_fine": dict(J, spread=FINE),
+    "j_fine_sharp": dict(J, spread=FINE, sharpen=80),
+    "j_fine_black": dict(J, spread=FINE, background=[16, 14, 12]),
+    "j_fine_hooks": dict(J, spread=FINE, n_nodes=560, thread=0.00045, max_lines_per_color=[4000] * 5),
+    "j_fine_imp": dict(J, spread=FINE, w_gain=20.0),
+    # Round 8 (small, on 31): weaving the colours together more finely; lighter source; darker board; lighter blue.
+    "w_c24": dict(B31, cycles=24),
+    "w_c100": dict(B31, cycles=100),
+    "w_light": dict(B31, brighten=1.25),
+    "w_darkwood": dict(B31, background=[150, 110, 75]),
+    "w_c24_light": dict(B31, cycles=24, brighten=1.25),
+    "w_blue": dict(B31, palette=HER5[:3] + [(70, 115, 195)] + HER5[4:]),
+    # Round 9, full size: lighter source and lighter blue (the round 8 winners), then woven finer, then thicker thread.
+    "f2_light": F2,
+    "f2_light_c24": dict(F2, cycles=24),
+    "f2_light_thick": dict(F2, thread=0.0006, max_lines_per_color=[3500] * 5),
 }
+# Every attempt has a number, in the order tried, so it can be referred to by number.
+ORDER = ["sw280_3", "s_soft", "s_soft_td", "s_thin", "s_prim", "s_prim_cyc", "s_prim_thin", "_quick_spread", "a_spread", "a_spread_prim",
+         "a_spread_thin", "a_spread_wide", "a_spread_sw", "os_plain", "os_prim", "a_sw_prim", "a_sw_nofocus", "h_wood", "h_wood_imp",
+         "h_wood_imp_mix", "h_wood_imp_sharp", "h_black_imp", "h_wood_p7", "f_her", "f_her_blue", "f_her_six", "j_base", "j_fine",
+         "j_fine_sharp", "j_fine_black", "j_fine_hooks", "j_fine_imp", "w_c24", "w_c100", "w_light", "w_darkwood", "w_c24_light", "w_blue", "f2_light", "f2_light_c24", "f2_light_thick"]  # fmt: skip
+NUM = {name: i + 1 for i, name in enumerate(ORDER)}
+
+
+def sheet(names, path, extra=(), cols=4, h=640):
+    """One picture of several attempts side by side, each labelled with its number and name."""
+    from PIL import Image, ImageDraw, ImageFont
+
+    font = ImageFont.load_default(size=22)
+    ims = [(f"({NUM[n]}) {n}", make.OUTPUTS / n / f"{n}.png") for n in names] + list(extra)
+    ims = [(label, Image.open(f).convert("RGB")) for label, f in ims]
+    ims = [(label, im.resize((int(im.width * h / im.height), h), Image.LANCZOS)) for label, im in ims]
+    w = max(im.width for _, im in ims) + 8
+    out = Image.new("RGB", (w * cols, (h + 34) * -(-len(ims) // cols)), (30, 30, 30))
+    for k, (label, im) in enumerate(ims):
+        out.paste(im, ((k % cols) * w, (k // cols) * (h + 34) + 32))
+        ImageDraw.Draw(out).text(((k % cols) * w + 4, (k // cols) * (h + 34) + 3), label, fill=(255, 255, 255), font=font)
+    out.save(path, quality=86)
 
 
 def score_her(name):
@@ -115,7 +159,7 @@ OLD = {  # name: (palette, order, image, total lines, darkness, cycles, extra)
 
 if __name__ == "__main__":
     name = sys.argv[1]
-    t.set_num_threads(4)
+    t.set_num_threads(int(sys.argv[2]) if len(sys.argv) > 2 else 4)
     t0 = time.time()
     if name in NEW:
         recipe = json.loads(json.dumps(BASE))
@@ -129,4 +173,4 @@ if __name__ == "__main__":
             make.make(f"_exp_{name}", name)
     finally:
         path.unlink()
-    print(name, f"{time.time() - t0:.0f}s", out.getvalue().strip().splitlines()[-1][:120], cm.score(name) if "ring" not in recipe["args"]["filename"] else score_her(name), flush=True)
+    print(f"({NUM[name]})", name, f"{time.time() - t0:.0f}s", out.getvalue().strip().splitlines()[-1][:120], cm.score(name) if "ring" not in recipe["args"]["filename"] else score_her(name), flush=True)

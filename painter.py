@@ -50,12 +50,12 @@ def oklab(linear: t.Tensor) -> t.Tensor:
     return (((linear.clamp(min=0) + FLOOR) @ _M1.T) ** (1 / 3)) @ _M2.T
 
 
-def geometry(x: int, y: int, n_nodes: int, shape: str, critical_fracs=(0.14, 0.07), width_to_gap_ratio=2 / 3) -> dict:
+def geometry(x: int, y: int, n_nodes: int, shape: str, critical_fracs=(0.14, 0.07), width_to_gap_ratio=2 / 3, jiggle: float = 0.0) -> dict:
     """Node positions, which nodes each node may connect to, and the pixels every such line crosses."""
     shape = "Ellipse" if shape.lower() in ["circle", "ellipse", "round"] else "Rectangle"
     with contextlib.redirect_stdout(io.StringIO()), contextlib.redirect_stderr(io.StringIO()):
         d_coords, d_joined, _, t_pixels = build_through_pixels_dict(
-            x, y, n_nodes, shape=shape, critical_fracs=tuple(critical_fracs), width_to_gap_ratio=width_to_gap_ratio
+            x, y, n_nodes, shape=shape, critical_fracs=tuple(critical_fracs), width_to_gap_ratio=width_to_gap_ratio, jiggle=jiggle
         )
     n = len(d_coords)
     return dict(
@@ -69,7 +69,7 @@ def geometry(x: int, y: int, n_nodes: int, shape: str, critical_fracs=(0.14, 0.0
     )
 
 
-def load_target(path: Path, x: int, y: int, boost: tuple[float, float] | None = None, sharpen: float = 0) -> np.ndarray:
+def load_target(path: Path, x: int, y: int, boost: tuple[float, float] | None = None, sharpen: float = 0, brighten: float = 1) -> np.ndarray:
     """
     The source as floats in 0..1, [y, x, 3]. `boost` = (contrast, saturation) multipliers, e.g. (1.15, 1.4).
     `sharpen` = percent of unsharp mask (e.g. 150), which makes eyes and mouths stand out more.
@@ -81,6 +81,8 @@ def load_target(path: Path, x: int, y: int, boost: tuple[float, float] | None = 
         im = im.filter(ImageFilter.UnsharpMask(radius=x / 100, percent=int(sharpen), threshold=0))
     if boost:
         im = ImageEnhance.Color(ImageEnhance.Contrast(im).enhance(boost[0])).enhance(boost[1])
+    if brighten != 1:
+        im = ImageEnhance.Brightness(im).enhance(brighten)
     return np.asarray(im).astype(np.float32) / 255
 
 
@@ -292,8 +294,8 @@ def make_paint(recipe: dict, name: str, outputs: Path) -> Path:
     source = Image.open(ROOT / "images" / a["filename"])
     x = a["x"]
     y = int(round(x * source.height / source.width))
-    geo = geometry(x, y, a["n_nodes"], a.get("shape", "Rectangle"), a.get("critical_fracs", (0.14, 0.07)))
-    target = load_target(ROOT / "images" / a["filename"], x, y, a.get("boost"), a.get("sharpen", 0))
+    geo = geometry(x, y, a["n_nodes"], a.get("shape", "Rectangle"), a.get("critical_fracs", (0.14, 0.07)), jiggle=a.get("jiggle", 0.0))
+    target = load_target(ROOT / "images" / a["filename"], x, y, a.get("boost"), a.get("sharpen", 0), a.get("brighten", 1))
 
     weight = None
     if a.get("w_filename"):  # same convention as thread recipes: dark = important

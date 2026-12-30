@@ -161,6 +161,7 @@ def build_through_pixels_dict(
     step_size: float = 1.0,
     make_symmetric: bool = True,
     debug: bool = False,
+    jiggle: float = 0.0,
 ) -> dict[int, Tensor] | tuple[dict[int, Tensor], dict[int, list[int]], dict[int, list[int]], Tensor]:
     """
     Args:
@@ -181,6 +182,8 @@ def build_through_pixels_dict(
             lose accuracy past a certain point.
         make_symmetric: Experimental, makes connecting lines symmetric (I think the problem happens when we can draw
             a line but then not go back the same way with a similar line).
+        jiggle: (ring only) moves each hook a random amount along the ring, up to this fraction of the hook spacing
+            either way. Evenly spaced hooks make many lines cross at exactly the same points; this breaks that up.
         debug: if True, we don't clear the output at the end of the function. This is useful for debugging.
 
     """
@@ -391,6 +394,9 @@ def build_through_pixels_dict(
         angle_diff = angles[1] - angles[0]
         angles[::2] += angle_diff * δ
         angles[1::2] -= angle_diff * δ
+        if jiggle:
+            shift = np.random.default_rng(0).uniform(-jiggle, jiggle, n_nodes // 2) * 2 * angle_diff
+            angles += np.repeat(shift, 2)  # both sides of a hook move together
         angles = np.mod(angles, 2 * np.pi)
 
         x_coords = 1 + ((0.5 * x) - 2) * (1 + np.cos(angles))
