@@ -106,6 +106,7 @@ def generate(
     too_dark: float = 1.0,
     power: float = 2.0,
     sweeps: int = 0,
+    spread: list | None = None,
     log=None,
     seed: int = 0,
 ) -> list[list]:
@@ -121,6 +122,11 @@ def generate(
         slightly spoiling pixels that were already right, which squared error almost ignores.
     sweeps: after the first run-through, redo every group this many times. The first time round, a group is chosen
         without knowing what will later go over it; a sweep re-chooses its lines knowing all the other threads.
+    spread: gives every line an "area of effect". A list of [blur radius as a fraction of the width, weight]; the
+        picture and the source are compared after blurring by each radius (0 = not blurred) and the errors added up.
+        With blurring, a thread is judged by what it does to the average colour of its neighbourhood, so a mid-grey
+        area gets threads in proportion (some black, some white, side by side) instead of all or none, and a line
+        close to one just drawn is worth less. Without it (None), every pixel is compared on its own.
     Returns one [colour index, [(from node, to node), ...]] per group, in the order the lines go on.
     """
     np.random.seed(seed)
@@ -138,6 +144,27 @@ def generate(
             e = (e + 1e-5) ** (power / 2)
         return e * (1 + (too_dark - 1) * (lab[..., 0] < goal[..., 0])) if too_dark != 1 else e
 
+    def blurred(im, sigma):
+        if not sigma:
+            return im
+        r = int(3 * sigma) + 1
+        k = t.exp(-(t.arange(-r, r + 1).float() ** 2) / (2 * sigma**2))
+        k = (k / k.sum()).view(1, 1, -1)
+        v = im.permute(2, 0, 1).unsqueeze(1)  # [3, 1, y, x]
+        v = t.nn.functional.conv2d(t.nn.functional.pad(v, (r, r, 0, 0), mode="replicate"), k.unsqueeze(2))
+        v = t.nn.functional.conv2d(t.nn.functional.pad(v, (0, 0, r, r), mode="replicate"), k.unsqueeze(3))
+        return v.squeeze(1).permute(1, 2, 0)
+
+    if spread:
+        T_linear = srgb_to_linear(t.tensor(target, dtype=t.float32))
+        scales = [(f * target.shape[1], w, oklab(blurred(T_linear, f * target.shape[1]))) for f, w in spread]
+
+    def slope(picture):
+        """How the total error changes per unit change of each pixel of the finished picture."""
+        c = picture.clone().requires_grad_(True)
+        total = sum(w * (error(oklab(blurred(c, sigma)), goal) * W).sum() for sigma, w, goal in scales)
+        return t.autograd.grad(total, c)[0]
+
     def line_pixels(i, j):
         line = pixels[pair_to_index(i, j, n)].long()
         keep = ~(line == 0).all(0)
@@ -150,6 +177,8 @@ def generate(
         `through` is how much of this layer still shows per pixel and `above` is what those later threads add.
         """
         colour, lines, fails = pal[k], [], 0
+        finished = lambda: under if through is None else under * through.unsqueeze(-1) + above
+        G = slope(finished()) if spread else None
 
         def best_from(i):
             js = geo["joined"][i]
@@ -158,15 +187,20 @@ def generate(
             ys, xs = coords[:, 0], coords[:, 1]
             u = under[ys, xs]
             step = coverage * (colour - u)
-            if through is None:
+            if spread:
+                if through is not None:
+                    step = step * through[ys, xs].unsqueeze(-1)
+                gain = -(G[ys, xs] * step).sum(-1).masked_fill(padding, 0).sum(-1)
+            elif through is None:
                 before, after = u, u + step
             else:
                 th = through[ys, xs].unsqueeze(-1)
                 before = u * th + above[ys, xs]
                 after = before + step * th
-            goal = T[ys, xs]
-            change = error(oklab(after), goal) - error(oklab(before), goal)
-            gain = -(change * W[ys, xs]).masked_fill(padding, 0).sum(-1)
+            if not spread:
+                goal = T[ys, xs]
+                change = error(oklab(after), goal) - error(oklab(before), goal)
+                gain = -(change * W[ys, xs]).masked_fill(padding, 0).sum(-1)
             for q, j in enumerate(js.tolist()):
                 if (k, min(i, j), max(i, j)) in used:
                     gain[q] = -1e9  # the same thread twice on one line adds nothing
@@ -191,6 +225,8 @@ def generate(
             under[yy, xx] += coverage * (colour - under[yy, xx])
             used.add((k, min(i, j), max(i, j)))
             lines.append((i, j))
+            if spread:
+                G = slope(finished())
             i = j + 1 if j % 2 == 0 else j - 1  # leave from the other side of the hook
         return lines, i
 
@@ -269,7 +305,7 @@ def make_paint(recipe: dict, name: str, outputs: Path) -> Path:
     t0 = time.time()
     groups = generate(
         target, geo, palette, schedule, coverage=a["thread"] * x, background=background, weight=weight,
-        lum=a.get("lum", 2.0), chroma=a.get("chroma", 6.0), hops=a.get("hops", 0), too_dark=a.get("too_dark", 1.0), power=a.get("power", 2.0), sweeps=a.get("sweeps", 0),
+        lum=a.get("lum", 2.0), chroma=a.get("chroma", 6.0), hops=a.get("hops", 0), too_dark=a.get("too_dark", 1.0), power=a.get("power", 2.0), sweeps=a.get("sweeps", 0), spread=a.get("spread"),
         log=lambda s, n, e: print(f"sweep {s + 1}: {n} lines, error {e:.5f}", flush=True), seed=a.get("seed", 0),
     )  # fmt: skip
     groups = [g for g in groups if g[1]]
