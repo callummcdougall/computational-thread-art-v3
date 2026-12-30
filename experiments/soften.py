@@ -31,6 +31,17 @@ PRIMARY_ORDER = [6, 3, 4, 5, 2, 1]
 BASE = json.loads((ROOT / "recipes" / "pearl_paint_tight.json").read_text())
 SOFT = dict(sharpen=0, boost=[1.0, 1.2], too_dark=1.0)  # no edge sharpening, and dark threads free to cross light areas
 SPREAD = [[0, 0.3], [0.005, 1], [0.015, 1]]
+# Her palette as far as it can be read from the photo: no skin tone or brown, so skin has to be mixed from white, red and yellow.
+FIVE = [(245, 242, 235), (120, 160, 215), (190, 40, 40), (220, 180, 95), (16, 14, 12)]
+FIVE_ORDER = [5, 2, 3, 4, 1]
+RING = dict(SOFT, spread=SPREAD, sweeps=2, filename="pearl_ring.jpg", shape="Ellipse", focus=None)
+# Her threads, read from close-up photos: white, lemon yellow, red, blue, black, on bare wood.
+HER5 = [(245, 243, 238), (235, 215, 90), (200, 35, 35), (45, 75, 160), (16, 14, 12)]
+WOOD = [205, 170, 130]
+HER = dict(SOFT, spread=SPREAD, sweeps=1, filename="pearl_ring.jpg", shape="Ellipse", focus=None, n_nodes=400, x=280, thread=0.0006,
+           palette=HER5, order=[5, 4, 3, 2, 1], background=WOOD, max_lines_per_color=[2500] * 5)
+IMP = dict(w_filename="pearl_ring_w.png", w_floor=1.0, w_gain=8.0)
+FULL = dict(HER, **IMP, chroma=3.0, sweeps=2, n_nodes=560, x=400, thread=0.00035, max_lines_per_color=[6000] * 5)
 NEW = {  # name: changes to recipes/pearl_paint_tight.json
     "s_soft": SOFT,
     "s_soft_td": dict(SOFT, too_dark=1.5, sharpen=60),
@@ -44,7 +55,42 @@ NEW = {  # name: changes to recipes/pearl_paint_tight.json
     "a_spread_thin": dict(SOFT, spread=SPREAD, thread=0.00025, max_lines_per_color=[6000] * 7),
     "a_spread_wide": dict(SOFT, spread=[[0, 0.1], [0.01, 1], [0.03, 1]]),
     "a_spread_sw": dict(SOFT, spread=SPREAD, sweeps=2),
+    "a_sw_prim": dict(SOFT, spread=SPREAD, sweeps=2, palette=PRIMARY, order=PRIMARY_ORDER, max_lines_per_color=[4000] * 6),
+    "a_sw_thin": dict(SOFT, spread=SPREAD, sweeps=2, thread=0.00025, max_lines_per_color=[6000] * 7),
+    "a_sw_nofocus": dict(SOFT, spread=SPREAD, sweeps=2, focus=None, sharpen=60),
+    # Round 4: her framing (images/pearl_ring.jpg = the painting 5% wider, cropped to her circle), on a ring.
+    "r_base": dict(RING, focus=[0.3, 0.53, 0.26, 5.0]),
+    "r_imp": dict(RING, w_filename="pearl_ring_w.png", w_floor=1.0, w_gain=8.0),
+    "r_five_imp": dict(RING, w_filename="pearl_ring_w.png", w_floor=1.0, w_gain=8.0, palette=FIVE, order=FIVE_ORDER, max_lines_per_color=[5000] * 5),
+    "r_five_mix": dict(RING, w_filename="pearl_ring_w.png", w_floor=1.0, w_gain=8.0, palette=FIVE, order=FIVE_ORDER, max_lines_per_color=[5000] * 5,
+                       chroma=3.0, spread=[[0, 0.1], [0.005, 1], [0.015, 1]]),
+    # Round 5 (small and quick): her recipe. Wood-coloured board, her five threads, her framing.
+    "h_wood": HER,
+    "h_wood_imp": dict(HER, **IMP),
+    "h_wood_imp_mix": dict(HER, **IMP, chroma=3.0),
+    "h_wood_p7": dict(HER, **IMP, palette=[list(c) for c in cm.P7], order=[7, 5, 4, 6, 3, 2, 1], max_lines_per_color=[2500] * 7),
+    "h_black_imp": dict(HER, **IMP, background=[16, 14, 12]),
+    "h_wood_imp_sharp": dict(HER, **IMP, sharpen=80, too_dark=1.5),
+    # Round 6: the round 5 winner at full size.
+    "f_her": FULL,
+    "f_her_blue": dict(FULL, palette=HER5[:3] + [(70, 115, 195)] + HER5[4:]),
+    "f_her_six": dict(FULL, palette=HER5[:3] + [(120, 165, 220)] + HER5[3:], order=[6, 5, 3, 2, 4, 1], max_lines_per_color=[6000] * 6),
 }
+
+
+def score_her(name):
+    """Colour difference from Abakumova's own piece (photo aligned to images/pearl_ring.jpg), blurred, inside the ring."""
+    from PIL import Image
+    from scipy import ndimage as nd
+    from skimage import color as skc
+
+    out = Image.open(make.OUTPUTS / name / f"{name}.png").convert("RGB").resize((400, 400), Image.LANCZOS)
+    her = Image.open(make.OUTPUTS / "_logs" / "abakumova_pearl.webp").convert("RGB").resize((400, 400), Image.LANCZOS)
+    a, b = [skc.rgb2lab(nd.gaussian_filter(np.asarray(im).astype(float) / 255, (4, 4, 0))) for im in (out, her)]
+    yy, xx = np.mgrid[:400, :400]
+    m = ((xx - 200) ** 2 + (yy - 200) ** 2) < 180**2
+    b[..., 0] += a[..., 0][m].mean() - b[..., 0][m].mean()  # her photo's exposure is unknown
+    return dict(dE_her=round(float(np.sqrt(((a - b) ** 2).sum(-1))[m].mean()), 1), corrL_her=round(float(np.corrcoef(a[..., 0][m], b[..., 0][m])[0, 1]), 3))
 
 
 def old(palette, order, image, total, darkness, cycles, extra):
@@ -83,4 +129,4 @@ if __name__ == "__main__":
             make.make(f"_exp_{name}", name)
     finally:
         path.unlink()
-    print(name, f"{time.time() - t0:.0f}s", out.getvalue().strip().splitlines()[-1][:120], cm.score(name), flush=True)
+    print(name, f"{time.time() - t0:.0f}s", out.getvalue().strip().splitlines()[-1][:120], cm.score(name) if "ring" not in recipe["args"]["filename"] else score_her(name), flush=True)

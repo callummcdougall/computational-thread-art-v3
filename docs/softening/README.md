@@ -25,6 +25,26 @@ Sheets: `soften_round1.jpg`, `soften_round2.jpg`, `soften_best_round2.jpg` (in t
 | a_spread_wide | a_spread with wider area (1%, 3%) | 8,328 | 13.1 / 0.95 | Vaguer; a dark bar over the eyes |
 | **a_spread_sw** | a_spread + 2 refinement sweeps | 13,917 | 12.5 / 0.95 | **Best soft one so far**: bright face, red lips, shadow blends. Still has dark lines through the eyes and ochre fans from the bottom edge |
 
+| a_sw_prim | a_spread_sw with six pure colours | 11,807 | 12.2 / 0.97 | Similar to a_spread_sw |
+| a_sw_nofocus | a_spread_sw without the face weighting, sharpen 60 | 12,745 | 12.1 / 0.96 | Similar |
+| a_sw_thin, r_* | Stopped unfinished: each took 3+ hours and the plan changed (see round 5) | | | |
+
+## Round 5: her recipe, small quick trials (200 hooks, x=280, about 5,000 lines, 6 minutes each)
+
+Her close-up photos show five pure threads (white, lemon yellow, red, blue, black) on bare wood, with the wood showing
+through in the face. Source is now `images/pearl_ring.jpg`: the painting stretched 5% wider and cropped to her circle
+(measured by fitting her photo to the painting). Score here = colour error / tone match against HER piece, not the painting.
+Sheet: `soften_round5_small.jpg`.
+
+| Name | What changed | Lines | Score vs hers | Verdict |
+|---|---|---|---|---|
+| h_wood | Five threads, wood board, area of effect, 1 sweep | 4,760 | 11.2 / 0.91 | Red and yellow now run through the face and scarf, as in hers |
+| h_wood_imp | + eyes-and-lips importance map | 5,098 | 11.4 / 0.91 | Slightly clearer eye and lips |
+| h_wood_imp_mix | + wrong-hue penalty halved (chroma 3) | 5,223 | 11.4 / 0.92 | Best tone match; most mixed |
+| h_wood_imp_sharp | + sharpen 80, darker-errors x1.5 | 5,428 | 11.7 / 0.91 | Harsher, no gain |
+| h_black_imp | Same five threads on a black board | 5,181 | 11.1 / 0.92 | Works too; face darker and busier |
+| h_wood_p7 | Wood board but the old seven colours (with skin, ochre, brown) | 7,151 | 12.0 / 0.92 | Back to one colour per area: confirms the palette is what spreads the red |
+
 ## Old method (image_color.py), 400 hooks, 16,000 lines, unsharpened source
 
 | Name | What changed | Score | Verdict |

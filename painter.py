@@ -240,13 +240,20 @@ def generate(
     for sweep in range(sweeps):
         # Redo each group in turn, now knowing every thread that goes under it and over it.
         canvas = board.clone()
+        # What lies over each group, worked out once per sweep from the top group down. (Groups above the one being
+        # redone have not changed yet in this sweep, so these stay right.)
+        over = [None] * len(groups)
+        through, above = t.ones(T.shape[:2]), t.zeros_like(T)
+        for g in range(len(groups) - 1, -1, -1):
+            over[g] = (through, above)
+            th_g, ab_g = t.ones(T.shape[:2]), t.zeros_like(T)
+            for i, j in groups[g][1]:
+                yy, xx = line_pixels(i, j)
+                th_g[yy, xx] *= 1 - coverage
+                ab_g[yy, xx] = ab_g[yy, xx] * (1 - coverage) + coverage * pal[groups[g][0]]
+            through, above = th_g * through, ab_g * through.unsqueeze(-1) + above
         for g, (k, n_max) in enumerate(schedule):
-            through, above = t.ones(T.shape[:2]), t.zeros_like(T)
-            for k2, later in groups[g + 1 :]:
-                for i, j in later:
-                    yy, xx = line_pixels(i, j)
-                    through[yy, xx] *= 1 - coverage
-                    above[yy, xx] = above[yy, xx] * (1 - coverage) + coverage * pal[k2]
+            through, above = over[g]
             old = groups[g][1]
             for i, j in old:
                 used.discard((k, min(i, j), max(i, j)))
