@@ -113,6 +113,7 @@ def generate(
     top_down: bool = False,
     min_gain: float = 0.0,
     length_power: float = 0.0,
+    length_weighted: bool = False,
     log=None,
     seed: int = 0,
 ) -> list[list]:
@@ -228,7 +229,11 @@ def generate(
                 change = error(oklab(after), goal) - error(oklab(before), goal)
                 gain = -(change * W[ys, xs]).masked_fill(padding, 0).sum(-1)
             if length_power:
-                gain = gain / (~padding).sum(-1).clamp(min=1).float() ** length_power
+                if length_weighted:  # weighted average: divide by the importance the line passes through
+                    size = W[ys, xs].reshape(padding.shape[0], padding.shape[1], -1).mean(-1).masked_fill(padding, 0).sum(-1) / W.mean()
+                else:
+                    size = (~padding).sum(-1).float()
+                gain = gain / size.clamp(min=1) ** length_power
             for q, j in enumerate(js.tolist()):
                 if (k, min(i, j), max(i, j)) in used:
                     gain[q] = -1e9  # the same thread twice on one line adds nothing
@@ -353,7 +358,7 @@ def make_paint(recipe: dict, name: str, outputs: Path) -> Path:
     t0 = time.time()
     groups = generate(
         target, geo, palette, schedule, coverage=a["thread"] * x, background=background, weight=weight,
-        lum=a.get("lum", 2.0), chroma=a.get("chroma", 6.0), hops=a.get("hops", 0), too_dark=a.get("too_dark", 1.0), power=a.get("power", 2.0), sweeps=a.get("sweeps", 0), spread=a.get("spread"), top_down=a.get("top_down", False), min_gain=a.get("min_gain", 0.0), length_power=a.get("length_power", 0.0),
+        lum=a.get("lum", 2.0), chroma=a.get("chroma", 6.0), hops=a.get("hops", 0), too_dark=a.get("too_dark", 1.0), power=a.get("power", 2.0), sweeps=a.get("sweeps", 0), spread=a.get("spread"), top_down=a.get("top_down", False), min_gain=a.get("min_gain", 0.0), length_power=a.get("length_power", 0.0), length_weighted=a.get("length_weighted", False),
         log=lambda s, n, e: print(f"sweep {s + 1}: {n} lines, error {e:.5f}", flush=True), seed=a.get("seed", 0),
     )  # fmt: skip
     groups = [g for g in groups if g[1]]

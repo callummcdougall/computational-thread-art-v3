@@ -55,6 +55,10 @@ TDB = dict(TD, **BLK)
 R67 = dict(TDB, cycles=6)
 PEARL = dict(filename="pearl_ring.jpg", w_filename="pearl_ring_w.png")
 CAP6 = dict(max_lines_per_color=[6000, 6000, 6000, 6000, 12000])
+WA = dict(R67, length_power=1.0, length_weighted=True)
+CAP20 = dict(max_lines_per_color=[3000, 3500, 3000, 3000, 7500])
+VIG = dict(w_filename="mona_ring_w_vig.png", w_gain=30.0)
+BIG = dict(x=400, thread=0.00035)
 NEW = {  # name: changes to recipes/pearl_paint_tight.json
     "s_soft": SOFT,
     "s_soft_td": dict(SOFT, too_dark=1.5, sharpen=60),
@@ -164,14 +168,35 @@ NEW = {  # name: changes to recipes/pearl_paint_tight.json
     "e5_bold": dict(R67, **CAP6, filename="mona_e5_bold.jpg"),
     "e6_warmhair": dict(R67, **CAP6, filename="mona_e6_warmhair.jpg"),
     "e6_warmhair_blk5": dict(R67, filename="mona_e6_warmhair.jpg", max_lines_per_color=[6000, 6000, 6000, 6000, 5000]),
+    # Round 19 (small): line score = importance-weighted average along the line (the older method's rule).
+    "wavg": dict(R67, length_power=1.0, length_weighted=True),
+    "wavg_strong": dict(R67, length_power=1.0, length_weighted=True, w_gain=20.0),
+    "p_wavg": dict(R67, **PEARL, length_power=1.0, length_weighted=True),
+    # Round 20 (small): the eye band, and lightening everything except the eyes and mouth.
+    "wa_dark2": dict(WA, too_dark=2.0),
+    "wa_dark4": dict(WA, too_dark=4.0),
+    "wa_tight": dict(WA, spread=[[0, 2.0], [0.005, 1]]),
+    "wa_e7": dict(WA, **CAP6, filename="mona_e7_keepfeatures.jpg"),
+    "wa_e8": dict(WA, **CAP6, filename="mona_e8_half.jpg"),
+    "p_wa_dark2": dict(WA, **PEARL, too_dark=2.0),
+    # Round 21 (small): darker boards (75 direction) in 6 rounds, a strong face vignette, and under 20,000 lines.
+    "dw": dict(WA, **CAP20, background=[170, 130, 90]),
+    "dw_vig": dict(WA, **CAP20, **VIG, background=[170, 130, 90]),
+    "mw_vig": dict(WA, **CAP20, **VIG, background=[188, 150, 110]),
+    "dw_vig_light": dict(WA, **CAP20, **VIG, background=[170, 130, 90], filename="mona_e1_light.jpg"),
+    "w_vig": dict(WA, **CAP20, **VIG),
+    "p_vig": dict(dict(WA, **PEARL, **CAP20), w_filename="pearl_ring_w_vig.png", w_gain=30.0),
+    # Round 22 (full size: x=400, thread 0.00035): the (103) recipe, and the Pearl Earring under 20,000 lines.
+    "F_mona": dict(WA, **CAP20, **VIG, **BIG, background=[170, 130, 90], filename="mona_e1_light.jpg"),
+    "F_pearl": dict(WA, **PEARL, **CAP20, **BIG),
     "e1_light_blk5": dict(R67, filename="mona_e1_light.jpg", max_lines_per_color=[6000, 6000, 6000, 6000, 5000]),
 }
-HER_PHOTO = {"pearl_ring.jpg": "abakumova_pearl.webp", "mona_ring.jpg": "her/mona_ring_photo.png", "mona_ring_graded.jpg": "her/mona_ring_photo.png", "mona_ring_graded70.jpg": "her/mona_ring_photo.png", "mona_e1_light.jpg": "her/mona_ring_photo.png", "mona_e2_liftdark.jpg": "her/mona_ring_photo.png", "mona_e3_pale.jpg": "her/mona_ring_photo.png", "mona_e4_cool.jpg": "her/mona_ring_photo.png", "mona_e5_bold.jpg": "her/mona_ring_photo.png", "mona_e6_warmhair.jpg": "her/mona_ring_photo.png"}
+HER_PHOTO = {"pearl_ring.jpg": "abakumova_pearl.webp", "mona_ring.jpg": "her/mona_ring_photo.png", "mona_ring_graded.jpg": "her/mona_ring_photo.png", "mona_ring_graded70.jpg": "her/mona_ring_photo.png", "mona_e1_light.jpg": "her/mona_ring_photo.png", "mona_e2_liftdark.jpg": "her/mona_ring_photo.png", "mona_e3_pale.jpg": "her/mona_ring_photo.png", "mona_e4_cool.jpg": "her/mona_ring_photo.png", "mona_e5_bold.jpg": "her/mona_ring_photo.png", "mona_e6_warmhair.jpg": "her/mona_ring_photo.png", "mona_e7_keepfeatures.jpg": "her/mona_ring_photo.png", "mona_e8_half.jpg": "her/mona_ring_photo.png"}
 # Every attempt has a number, in the order tried, so it can be referred to by number.
 ORDER = ["sw280_3", "s_soft", "s_soft_td", "s_thin", "s_prim", "s_prim_cyc", "s_prim_thin", "_quick_spread", "a_spread", "a_spread_prim",
          "a_spread_thin", "a_spread_wide", "a_spread_sw", "os_plain", "os_prim", "a_sw_prim", "a_sw_nofocus", "h_wood", "h_wood_imp",
          "h_wood_imp_mix", "h_wood_imp_sharp", "h_black_imp", "h_wood_p7", "f_her", "f_her_blue", "f_her_six", "j_base", "j_fine",
-         "j_fine_sharp", "j_fine_black", "j_fine_hooks", "j_fine_imp", "w_c24", "w_c100", "w_light", "w_darkwood", "w_c24_light", "w_blue", "f2_light", "f2_light_c24", "f2_light_thick", "m_base", "m_c24", "m_c24_blacklast", "m_c100", "m_c24_green", "m_c24_thick", "m_g6", "m_g6_s6", "m_g45_s6", "m_g6_s6_blacklast", "m_g6_s6_thick", "m_g6_s6_c6", "g_c24", "g_c6", "g70_c24", "g_c24_blacklast", "g_c24_green", "g_c24_sharp", "td_c24", "td_c6", "td_c24_min", "td_c24_x400", "td_c24_sharp", "fwd_c24_min", "td_blk", "td_blk_c6", "td_blk_min02", "fwd_blk_min05", "fwd_blk_min03", "td_blk_g70", "td_len1", "td_len05", "td_len1_lemon", "td_len1_darkwood", "fwd_len1_min03", "td_len1_c6", "e1_light", "e2_liftdark", "e3_pale", "e4_cool", "e3_pale_darkwood", "p_td", "p_td_len1", "p_td_c12", "p_td_blue", "e5_bold", "e6_warmhair", "e6_warmhair_blk5", "e1_light_blk5"]  # fmt: skip
+         "j_fine_sharp", "j_fine_black", "j_fine_hooks", "j_fine_imp", "w_c24", "w_c100", "w_light", "w_darkwood", "w_c24_light", "w_blue", "f2_light", "f2_light_c24", "f2_light_thick", "m_base", "m_c24", "m_c24_blacklast", "m_c100", "m_c24_green", "m_c24_thick", "m_g6", "m_g6_s6", "m_g45_s6", "m_g6_s6_blacklast", "m_g6_s6_thick", "m_g6_s6_c6", "g_c24", "g_c6", "g70_c24", "g_c24_blacklast", "g_c24_green", "g_c24_sharp", "td_c24", "td_c6", "td_c24_min", "td_c24_x400", "td_c24_sharp", "fwd_c24_min", "td_blk", "td_blk_c6", "td_blk_min02", "fwd_blk_min05", "fwd_blk_min03", "td_blk_g70", "td_len1", "td_len05", "td_len1_lemon", "td_len1_darkwood", "fwd_len1_min03", "td_len1_c6", "e1_light", "e2_liftdark", "e3_pale", "e4_cool", "e3_pale_darkwood", "p_td", "p_td_len1", "p_td_c12", "p_td_blue", "e5_bold", "e6_warmhair", "e6_warmhair_blk5", "e1_light_blk5", "wavg", "wavg_strong", "p_wavg", "wa_dark2", "wa_dark4", "wa_tight", "wa_e7", "wa_e8", "p_wa_dark2", "dw", "dw_vig", "mw_vig", "dw_vig_light", "w_vig", "p_vig", "F_mona", "F_pearl"]  # fmt: skip
 NUM = {name: i + 1 for i, name in enumerate(ORDER)}
 
 

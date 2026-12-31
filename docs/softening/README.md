@@ -220,3 +220,58 @@ White now hits its 4,000 limit in every run, and black drops by half or more. Ha
 | 86 | p_td_blue | lighter blue thread | 27,265 | 10.0 / 0.86 | As (83), scarf a little closer |
 
 Scores here are against her weaker web photo and are not a good guide. Black hits its 12,000 limit in all four.
+
+# Rounds 18-21 (30-31 December)
+
+User feedback steering these: (67) has the gradients to keep but is too dark to make; (75), the darker board, is the right
+lightness but white lines scratch across the hair; pale sources (80, 82, 87) look washed out; stay under 20,000 lines;
+make importance a strong vignette on eyes, nose and mouth. All-candidates sheet: `candidates_31dec.jpg`.
+
+## Round 18: much bolder source edits. Sheet `mona_round18_small.jpg`
+
+| No. | Name | What changed from (67) | Lines (white, yellow, red, blue, black) | Score | Verdict |
+|---|---|---|---|---|---|
+| 87 | e5_bold | hair aimed at mid-grey | 20,845 (6000, 5022, 2991, 4719, 2113) | 6.3 / 0.96 | As light as hers, but eyes smear and features fade. User: washed out, scratchy hair |
+| 88 | e6_warmhair | + darks pushed red-brown | 18,085 | 13.3 / 0.96 | Pink-maroon. Overdone |
+| 89 | e6_warmhair_blk5 | (88), black max 5,000 | 17,961 | 13.3 / 0.96 | Same as (88) |
+| 90 | e1_light_blk5 | (78) source, black max 5,000 | 22,126 | 8.0 / 0.96 | Blue stands in for black: navy hair |
+
+Lightness comes from the source or the board, not from limiting black. Lightening everything flattens eyes and mouth.
+
+## Round 19: line score = importance-weighted average along the line (`length_weighted`). Sheet `round19_small.jpg`
+
+| No. | Name | What changed | Lines | Score | Verdict |
+|---|---|---|---|---|---|
+| 91 | wavg | (67) + weighted average | 21,913 | 5.7 / 0.96 | Same as (67), perhaps slightly better |
+| 92 | wavg_strong | importance gain 20 | 22,124 | 5.8 / 0.95 | Same |
+| 93 | p_wavg | Pearl (83) + weighted average | 26,776 | 11.4 / 0.88 | Clearly better than (83): dark lines over the cheek mostly gone, fuller lips |
+
+Kept on from here.
+
+## Round 20: the eye band; lightening everything except eyes and mouth. Sheet `round20_small.jpg`
+
+| No. | Name | What changed from (91) | Lines | Score | Verdict |
+|---|---|---|---|---|---|
+| 94 | wa_dark2 | too_dark 2 | 22,011 | 5.6 / 0.96 | No change |
+| 95 | wa_dark4 | too_dark 4 | 22,344 | 5.6 / 0.96 | No change |
+| 96 | wa_tight | less blur in the comparison | 20,053 | 5.9 / 0.96 | No change |
+| 97 | wa_e7 | light source, eyes and mouth kept dark (`mona_e7_keepfeatures.jpg`) | 20,866 | 6.9 / 0.92 | Features survive the lightening; hair thin and grey |
+| 98 | wa_e8 | half that lightening (`mona_e8_half.jpg`) | 26,701 | 5.7 / 0.95 | A step lighter than (67), features intact; too many lines |
+| 99 | p_wa_dark2 | Pearl (93) + too_dark 2 | 26,952 | 11.6 / 0.87 | Bright clean face; pale streak through the eye line |
+
+The eye band is not caused by over-darkening or by blur. Still open.
+
+## Round 21: darker boards in 6 turns, strong face vignette, limits adding up to 20,000. Sheets `round21_small.jpg`, `round21_pearl.jpg`
+
+Limits per colour: 3000 white, 3500 yellow, 3000 red, 3000 blue, 7500 black. Vignette map `mona_ring_w_vig.png`, gain 30.
+
+| No. | Name | What changed from (91) | Lines (white, yellow, red, blue, black) | Score | Verdict |
+|---|---|---|---|---|---|
+| 100 | dw | board (170,130,90) | 16,240 (1623, 3002, 1331, 2784, 7500) | 6.0 / 0.96 | Lightness of (75) without the white scratches over the hair |
+| 101 | dw_vig | + vignette | 16,399 | 6.0 / 0.96 | As (100), slightly cleaner features |
+| 102 | mw_vig | board (188,150,110) + vignette | 16,362 | 6.2 / 0.96 | Between (67) and (101) |
+| 103 | dw_vig_light | (101) on the (78) source | 18,571 (3000, 3300, 1776, 2996, 7499) | 5.9 / 0.96 | Lightest face of the round; best tone match so far |
+| 104 | w_vig | original board + vignette | 15,497 | 7.0 / 0.95 | Reddish hair (black ran out at 7,500) |
+| 105 | p_vig | Pearl + vignette, under 20,000 | 18,781 | 13.0 / 0.88 | Darker and redder than (93); black ran out |
+
+Board darkness is the usable lightness dial. Black hits its 7,500 limit in every run.
