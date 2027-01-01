@@ -1,0 +1,143 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Thread layers</title>
+<meta name="claude:search" content="A viewer for string art pieces that shows the threads one layer at a time. Drag a slider to add threads from the top of the pile down to the board, or from the board up, and see which colour's turn each thread belongs to. Round thread portrait on a wood-coloured board with a coloured strip of turns above the slider.">
+<style>
+  :root { --bg:#f4f1ec; --ink:#22201d; --soft:#6b665e; --line:#d8d2c8; --panel:#fffdf9; --accent:#9a4a1c; }
+  @media (prefers-color-scheme: dark) { :root { --bg:#191817; --ink:#ece8e1; --soft:#a09a90; --line:#383531; --panel:#211f1d; --accent:#e0915e; } }
+  * { box-sizing: border-box; }
+  body { margin:0; background:var(--bg); color:var(--ink); font:15px/1.45 system-ui, -apple-system, "Segoe UI", sans-serif; }
+  main { max-width: 1120px; margin: 0 auto; padding: 20px 16px 40px; display:grid; grid-template-columns: minmax(0, 1fr) 300px; gap: 20px; }
+  @media (max-width: 820px) { main { grid-template-columns: 1fr; } }
+  h1 { font-size: 20px; margin: 0 0 4px; }
+  p.lead { margin: 0 0 14px; color: var(--soft); }
+  .stage { background: var(--panel); border:1px solid var(--line); border-radius: 10px; padding: 12px; }
+  canvas { display:block; width:100%; height:auto; border-radius: 6px; }
+  .strip { display:flex; height: 14px; border-radius: 4px; overflow:hidden; margin: 12px 0 2px; border:1px solid var(--line); cursor:pointer; }
+  .strip div { height:100%; }
+  input[type=range] { width:100%; margin: 4px 0 0; accent-color: var(--accent); }
+  .row { display:flex; gap:8px; align-items:center; flex-wrap:wrap; margin-top:10px; }
+  button, select { font: inherit; color: var(--ink); background: var(--panel); border:1px solid var(--line); border-radius: 6px; padding: 6px 10px; cursor:pointer; }
+  button:hover { border-color: var(--accent); }
+  .side { display:flex; flex-direction:column; gap:14px; }
+  .card { background: var(--panel); border:1px solid var(--line); border-radius: 10px; padding: 12px 14px; }
+  .card h2 { font-size: 13px; text-transform: uppercase; letter-spacing: .05em; color: var(--soft); margin: 0 0 8px; }
+  .big { font-size: 22px; font-variant-numeric: tabular-nums; }
+  .sw { display:inline-block; width:14px; height:14px; border-radius:3px; border:1px solid var(--line); vertical-align:-2px; margin-right:6px; }
+  table { border-collapse: collapse; width:100%; font-variant-numeric: tabular-nums; }
+  td { padding: 3px 0; } td:last-child { text-align:right; }
+  label { color: var(--soft); font-size: 13px; }
+  .note { color: var(--soft); font-size: 13px; margin: 0; }
+</style>
+</head>
+<body>
+<main>
+  <section>
+    <h1>Thread layers</h1>
+    <p class="lead">Drag the slider to add threads. Starting from the top shows what sits over everything else; the board is only fully covered at the far right.</p>
+    <div class="stage">
+      <canvas id="cv" width="1400" height="1400"></canvas>
+      <div class="strip" id="strip" title="Each block is one colour's turn. Click a block to jump to its end."></div>
+      <input type="range" id="n" min="0" max="1" value="0" step="1" aria-label="Number of threads shown">
+      <div class="row">
+        <button id="play">Play</button>
+        <button id="prev">◀ Turn</button>
+        <button id="next">Turn ▶</button>
+        <button id="all">All</button>
+        <button id="none">None</button>
+        <label>Speed <select id="speed"><option value="10">slow</option><option value="40" selected>medium</option><option value="160">fast</option></select></label>
+      </div>
+    </div>
+  </section>
+  <aside class="side">
+    <div class="card">
+      <h2>Piece</h2>
+      <select id="piece" style="width:100%"></select>
+      <div class="row"><label>Add threads <select id="dir"><option value="top">from the top down</option><option value="bottom">from the board up (as made)</option></select></label></div>
+    </div>
+    <div class="card">
+      <h2>Showing</h2>
+      <div class="big"><span id="count">0</span> <span style="font-size:14px;color:var(--soft)">of <span id="total">0</span> threads</span></div>
+      <p class="note" id="turn"></p>
+    </div>
+    <div class="card">
+      <h2>Threads shown, by colour</h2>
+      <table id="tally"></table>
+    </div>
+    <div class="card">
+      <p class="note">The method picks threads from the top of the pile downwards, one colour's turn at a time. The first block on the strip is the first turn it took, so those threads sit over all the others.</p>
+    </div>
+  </aside>
+</main>
+<script>
+const $ = id => document.getElementById(id);
+const cv = $('cv'), ctx = cv.getContext('2d');
+const state = { piece: 0, n: 0, dir: 'top' };
+let sets = [], data = null, groups = [], total = 0, drawn = 0, timer = null;
+const names = c => { const [r, g, b] = c; if (r > 220 && g > 220 && b > 220) return 'white'; if (r < 40 && g < 40 && b < 40) return 'black';
+  if (r > 200 && g > 170 && b < 130) return 'yellow'; if (b > r && b > g) return 'blue'; if (r > 180 && g > 80 && g < 150) return 'orange'; if (r > g && r > b) return r < 150 ? 'dark red' : 'red'; return 'colour'; };
+const rgb = c => `rgb(${c[0]},${c[1]},${c[2]})`;
+
+function order() {  // groups in the order threads are added
+  const g = data.groups.map(x => ({ c: x.c, l: x.l }));
+  return state.dir === 'top' ? g : g.reverse().map(x => ({ c: x.c, l: x.l, rev: true }));
+}
+function strokeRange(g, from, to) {  // lines [from, to) of one group
+  const s = cv.width / data.size[0], nodes = data.nodes, l = g.l, m = l.length / 2;
+  ctx.beginPath();
+  for (let k = from; k < to; k++) { const q = g.rev ? m - 1 - k : k, a = nodes[l[2 * q]], b = nodes[l[2 * q + 1]]; ctx.moveTo(a[0] * s, a[1] * s); ctx.lineTo(b[0] * s, b[1] * s); }
+  ctx.strokeStyle = rgb(data.palette[g.c]); ctx.stroke();
+}
+function draw(target) {
+  if (target < drawn) { ctx.clearRect(0, 0, cv.width, cv.height); drawn = 0; }
+  ctx.lineWidth = cv.width * 0.00055; ctx.lineCap = 'round';
+  ctx.globalCompositeOperation = state.dir === 'top' ? 'destination-over' : 'source-over';  // new threads go under, or over
+  let start = 0;
+  for (const g of groups) { const m = g.l.length / 2, a = Math.max(drawn, start), b = Math.min(target, start + m); if (b > a) strokeRange(g, a - start, b - start); start += m; if (start >= target) break; }
+  drawn = target;
+}
+function show() {
+  draw(state.n);
+  $('n').value = state.n; $('count').textContent = state.n.toLocaleString();
+  const tally = data.palette.map(() => 0); let start = 0, turn = '';
+  groups.forEach((g, i) => { const m = g.l.length / 2, k = Math.max(0, Math.min(state.n - start, m)); tally[g.c] += k;
+    if (state.n > start && state.n <= start + m) turn = `Turn ${i + 1} of ${groups.length}: ${names(data.palette[g.c])}`; start += m; });
+  $('turn').textContent = state.n ? turn : 'Bare board';
+  $('tally').innerHTML = data.palette.map((c, i) => `<tr><td><span class="sw" style="background:${rgb(c)}"></span>${names(c)}</td><td>${tally[i].toLocaleString()}</td></tr>`).join('');
+}
+function bounds() { const b = [0]; groups.forEach(g => b.push(b[b.length - 1] + g.l.length / 2)); return b; }
+function setN(v) { state.n = Math.max(0, Math.min(total, Math.round(v))); show(); }
+function stop() { clearInterval(timer); timer = null; $('play').textContent = 'Play'; }
+async function load(i, keepN) {
+  stop(); state.piece = i; data = await (await fetch(sets[i].file)).json();
+  cv.height = Math.round(cv.width * data.size[1] / data.size[0]); cv.style.background = rgb(data.board);
+  groups = order(); total = groups.reduce((s, g) => s + g.l.length / 2, 0); drawn = 0; ctx.clearRect(0, 0, cv.width, cv.height);
+  $('n').max = total; $('total').textContent = total.toLocaleString();
+  $('strip').innerHTML = groups.map((g, k) => `<div data-k="${k}" style="flex:${g.l.length};background:${rgb(data.palette[g.c])}"></div>`).join('');
+  setN(keepN ? Math.min(state.n, total) : Math.round(total * 0.08));
+}
+$('n').addEventListener('input', e => { stop(); setN(+e.target.value); });
+$('piece').addEventListener('change', e => load(+e.target.value));
+$('dir').addEventListener('change', e => { state.dir = e.target.value; load(state.piece); });
+$('strip').addEventListener('click', e => { const k = e.target.dataset.k; if (k !== undefined) { stop(); setN(bounds()[+k + 1]); } });
+$('prev').addEventListener('click', () => { stop(); const b = bounds().filter(x => x < state.n); setN(b.length ? b[b.length - 1] : 0); });
+$('next').addEventListener('click', () => { stop(); const b = bounds().find(x => x > state.n); setN(b === undefined ? total : b); });
+$('all').addEventListener('click', () => { stop(); setN(total); });
+$('none').addEventListener('click', () => { stop(); setN(0); });
+$('play').addEventListener('click', () => { if (timer) return stop(); if (state.n >= total) setN(0); $('play').textContent = 'Pause';
+  timer = setInterval(() => { setN(state.n + +$('speed').value); if (state.n >= total) stop(); }, 30); });
+async function start(saved) {
+  sets = await (await fetch('sets.json')).json();
+  $('piece').innerHTML = sets.map((s, i) => `<option value="${i}">${s.label}</option>`).join('');
+  if (saved && saved.dir) { state.dir = saved.dir; state.n = saved.n | 0; state.piece = Math.min(saved.piece | 0, sets.length - 1); }
+  $('piece').value = state.piece; $('dir').value = state.dir;
+  await load(state.piece, !!(saved && saved.dir));
+}
+window.claude?.hot?.snapshot?.(() => state);
+window.claude?.hot?.ready ? window.claude.hot.ready(start) : start(window.claude?.hot?.data ?? {});
+</script>
+</body>
+</html>

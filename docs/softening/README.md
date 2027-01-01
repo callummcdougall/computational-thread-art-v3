@@ -275,3 +275,38 @@ Limits per colour: 3000 white, 3500 yellow, 3000 red, 3000 blue, 7500 black. Vig
 | 105 | p_vig | Pearl + vignette, under 20,000 | 18,781 | 13.0 / 0.88 | Darker and redder than (93); black ran out |
 
 Board darkness is the usable lightness dial. Black hits its 7,500 limit in every run.
+
+## Rounds 22 to 43: free choice, stopping rules, under-or-over, and two new subjects
+
+Sheets: `round23_small.jpg`, `stripe_tests.jpg`, `round30_small.jpg`, `mona_2jan.jpg`, `pearl_2jan.jpg`, `round34_small.jpg`, `round37_small.jpg`, `round39_small.jpg`, `fullsize_2jan.jpg`. Sheets that show the two new subjects (rounds 35, 36, 38, 40, 42, 43) stay in the git-ignored `outputs/comparisons/`, because they contain photographers' images. Scores are colour error / tone match against her piece.
+
+| Round | Numbers | What was tried | Outcome |
+|---|---|---|---|
+| 22 | 106, 107 | Full size of (103) and (105) | (106) 18,291 lines 5.9 / 0.97. (107) worse than (93) |
+| 23 | 108 to 113 | `harm` 2, 4, 8 with fixed turns, to remove the stripe across the eyes | Failed: stripe stays, face empties |
+| 24 | 114 to 117 | Redhead and red veil with fixed turns | Failed: white buried under orange and red |
+| 25 | 118 to 123 | White first in the order; no importance map; broad importance map | Stripe stays. Its cause is fixed turns laying 1,250 black lines on top first |
+| 26 | 124 to 127 | `free` (no fixed turns; the colour with the best line goes next), chroma 6 | Stripe gone, hair navy |
+| 27 | 129 to 132 | New subjects with `free` | Gave up at about 5,000 lines |
+| 28 | 133 to 136 | Runs of 100; black spread over 30 even turns | Bluish hair, heavy white rays |
+| 29 | 137 to 141 | 12,000 limit; cut-off; Pearl low background weight, dark board, tighter crop | Dark board fails. Tighter crop (141) is a good picture |
+| 30 | 142 to 145 | `free` 50 with chroma 3, chroma 2, chroma 3 + lum 4 | (143), (144) 5.3 / 0.97: blue hair fixed. All use 19,998 lines |
+| 31 | 146 to 148 | New subjects, several hooks per look, board (6,5,5) | Gave up at about 1,600 lines |
+| 32 | 149 to 155 | `free_stop` 2%, 5%, 10% | Far too strict: 1,800 to 3,900 lines |
+| 33 | 156 to 162 | `free_stop` 0.2%, 0.5%, with `harm` 2 and `free_grow` | Mona 4,000 to 6,900 lines, clean but too sparse (user: "way too small"). Pearl loses all white and yellow |
+| 34 | 163 to 169 | `free_stop_own` (each colour against its own best) | Same sparseness; Pearl still has no face |
+| 35 | 170 to 175 | Colours with no useful line yet get 40 looks; more patience | Pearl face back but thin. New subjects still about 1,600 lines |
+| 36 | 176 to 182 | `ends`: each line goes under or over the pile, whichever helps more | Mona worse (9.0 to 12.3, stray coloured lines). New subjects: first recognisable results (9,800 to 13,900 lines) |
+| 37 | 183 to 190 | About 15,000 lines, no stopping; under-only against `ends`; `harm` 2 | (184) under-only + harm 2: 13,532 lines, 5.7 / 0.97. `ends` rejected for Mona and Pearl. Pearl (187) at 15,000 as good as at 20,000 |
+| 38 | 191 to 196 | New subjects: paler veil face, less yellow on redhead | Veil face now pale but blurred; redhead skin brown |
+| 39 | 197 to 203 | Fewer white rays: harm 3, white limit 1,200, runs of 100, more black | (198) white 1,200: cleanest, 13,903 lines, 5.7 / 0.97. harm 3 stalls at 3,986 lines. Runs of 100 are fine |
+| 40 | 204 to 209 | New subjects: limits rebalanced, finer grid, importance doubled | Almost no change |
+| 41 | 210 to 212 | Full size of (198) and (201); white limit 800 | (210) Mona 12,771 lines, 5.7 / 0.97: best so far. (211) Pearl 14,419 lines, eye band more visible. White 800 looks like white 1,200 |
+| 42 | 213 to 216 | New subjects without the weighted-average line score | Faces appear on both. Corner fan on the redhead stays |
+| 43 | 217 to 222 | Redhead with skin-pink thread in place of yellow; veil from a brighter source | Redhead skin paler. Veil cloth bright, face blown out |
+
+Where this leaves the recipes:
+
+- **Round pieces on a wood board (Mona Lisa, Pearl Earring):** `top_down`, `free` 50, `free_grow` 0.5, `harm` 2, chroma 2, weighted-average scoring, about 15,000 lines with white limited to about 1,200 on the Mona Lisa. No stopping rule and no `ends`.
+- **Rectangles on a black board (redhead, veil):** the same plus `ends`, and scoring by total benefit (`length_power` 0). Source edits and palette per subject.
+- Open: white rays over the Mona Lisa's hair (reduced, not gone); the pale band across the Pearl Earring's eyes; the new subjects' faces; nothing yet checked against a physical piece on a light wood board.

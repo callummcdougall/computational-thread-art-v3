@@ -11,3 +11,7 @@ recipes/mum_*
 # Personal race photos - keep out of git
 images/hyrox-*
 recipes/hyrox_*
+
+# Photographers' images used as trial subjects - keep out of git
+images/redhead_*
+images/veil_*

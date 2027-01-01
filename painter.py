@@ -114,6 +114,12 @@ def generate(
     min_gain: float = 0.0,
     length_power: float = 0.0,
     length_weighted: bool = False,
+    harm: float = 1.0,
+    free: int = 0,
+    free_stop: float = 0.0,
+    free_grow: float = 0.0,
+    free_stop_own: float = 0.0,
+    ends: bool = False,
     log=None,
     seed: int = 0,
 ) -> list[list]:
@@ -142,6 +148,18 @@ def generate(
     length_power: 0 = score a line by its total benefit, which favours long lines even if much of their length does
         nothing or mild harm. 1 = score by average benefit per pixel crossed, as the older method does, so a line has
         to be good along its whole length. Values between blend the two.
+    free: with top_down, drop the fixed turns: before each run of `free` lines, every colour offers its best line and
+        the colour with the best offer takes the run. So a colour only goes on top where it is the best thing to put on top.
+    free_stop: with free, a colour is finished once its best offer falls below this fraction of the best offer any
+        colour has made (all colours are judged on one scale, so each stops when it stops being useful).
+    ends: with free and spread, each line may go either under everything chosen so far or over it, whichever helps more.
+        So black can still be laid over the tail of a white line that had to cross a dark area, and skin tones over a
+        dark line that had to cross the face.
+    free_stop_own: the same, but measured against that colour's own best offer, so a colour that only ever does small
+        jobs (white highlights on a dark picture) is not cut off by another colour's big ones.
+    free_grow: with free, runs get longer further down the pile: run = free * (1 + free_grow * lines so far / 1000).
+    harm: how many times over to count the pixels a line makes worse (1 = plain sum). Above 1, a line that fixes two
+        dark spots but darkens the light skin between them is rejected, as the older method's negative penalty does.
     min_gain: stop a pass once the best line available helps less than this fraction of the best line that colour
         has had. 0 = keep adding lines while they help at all.
     Returns one [colour index, [(from node, to node), ...]] per group, in the order the lines go on.
@@ -187,7 +205,7 @@ def generate(
         keep = ~(line == 0).all(0)
         return line[0][keep], line[1][keep]
 
-    def fill(k, n_max, i, under, through=None, above=None):
+    def fill(k, n_max, i, under, through=None, above=None, probe=False):
         """
         Adds up to n_max lines of colour k, starting from node i, on top of `under` (changed in place).
         If threads are already known to go over this group, the finished picture is under * through + above, where
@@ -198,7 +216,13 @@ def generate(
             finished = lambda: under + clear.unsqueeze(-1) * board
         else:
             finished = lambda: under if through is None else under * through.unsqueeze(-1) + above
-        G = slope(finished()) if spread else None
+        G = (memo.get("G") if memo.get("G") is not None else slope(finished())) if spread else None
+        memo["G"] = None
+        F = finished() if ends else None
+
+        def tally(per_pixel):
+            # Adds up a line's effect pixel by pixel; pixels it makes worse count `harm` times over.
+            return per_pixel.sum(-1) if harm == 1 else per_pixel.clamp(min=0).sum(-1) + harm * per_pixel.clamp(max=0).sum(-1)
 
         def best_from(i):
             js = geo["joined"][i]
@@ -215,7 +239,10 @@ def generate(
             if spread:
                 if through is not None:
                     step = step * through[ys, xs].unsqueeze(-1)
-                gain = -(G[ys, xs] * step).sum(-1).masked_fill(padding, 0).sum(-1)
+                gain = tally(-(G[ys, xs] * step).sum(-1).masked_fill(padding, 0))
+                if ends:  # the same line laid over everything so far instead of under it
+                    over = coverage * (colour - F[ys, xs])
+                    gain_over = tally(-(G[ys, xs] * over).sum(-1).masked_fill(padding, 0))
             elif top_down:
                 pass
             elif through is None:
@@ -227,25 +254,34 @@ def generate(
             if not spread:
                 goal = T[ys, xs]
                 change = error(oklab(after), goal) - error(oklab(before), goal)
-                gain = -(change * W[ys, xs]).masked_fill(padding, 0).sum(-1)
+                gain = tally(-(change * W[ys, xs]).masked_fill(padding, 0))
             if length_power:
                 if length_weighted:  # weighted average: divide by the importance the line passes through
                     size = W[ys, xs].reshape(padding.shape[0], padding.shape[1], -1).mean(-1).masked_fill(padding, 0).sum(-1) / W.mean()
                 else:
                     size = (~padding).sum(-1).float()
                 gain = gain / size.clamp(min=1) ** length_power
+                if ends:
+                    gain_over = gain_over / size.clamp(min=1) ** length_power
+            on_top = None
+            if ends:
+                on_top = gain_over > gain
+                gain = t.maximum(gain, gain_over)
             for q, j in enumerate(js.tolist()):
                 if (k, min(i, j), max(i, j)) in used:
                     gain[q] = -1e9  # the same thread twice on one line adds nothing
             best = int(gain.argmax())
-            return float(gain[best]), int(js[best])
+            return float(gain[best]), int(js[best]), bool(on_top[best]) if ends else False
 
+        if probe:  # only report the best line from here, change nothing
+            memo["G"] = G
+            return best_from(i)
         for _ in range(n_max):
-            g, j = best_from(i)
+            g, j, top = best_from(i)
             for i2 in np.random.choice(nodes, hops, replace=False).tolist() if hops else []:
-                g2, j2 = best_from(i2)
+                g2, j2, top2 = best_from(i2)
                 if g2 > max(g, 0) * 1.15:
-                    g, j, i = g2, j2, i2
+                    g, j, i, top = g2, j2, i2, top2
             best_gain[k] = max(best_gain.get(k, 0.0), g)
             if g <= min_gain * best_gain[k]:
                 # Nothing from this node helps (enough). Try from somewhere else a few times, then end this pass.
@@ -256,24 +292,76 @@ def generate(
                 continue
             fails = 0
             yy, xx = line_pixels(i, j)
-            if top_down:
+            if top_down and top:
+                under[yy, xx] = coverage * colour + (1 - coverage) * under[yy, xx]
+                clear[yy, xx] *= 1 - coverage
+            elif top_down:
                 under[yy, xx] += coverage * clear[yy, xx].unsqueeze(-1) * colour
                 clear[yy, xx] *= 1 - coverage
             else:
                 under[yy, xx] += coverage * (colour - under[yy, xx])
             used.add((k, min(i, j), max(i, j)))
-            lines.append((i, j))
+            lines.append((i, j, top) if ends else (i, j))
             if spread:
                 G = slope(finished())
+                F = finished() if ends else None
             i = j + 1 if j % 2 == 0 else j - 1  # leave from the other side of the hook
+        memo["G"] = G if lines else None
         return lines, i
 
+    memo = {"G": None}  # the slope of the error for the current picture, kept between calls when nothing has changed
     best_gain: dict[int, float] = {}
     position: dict[int, int] = {}  # where each colour's thread was left
     groups = []
     if top_down:
         # `canvas` holds what the threads chosen so far add; `clear` is how much of the board still shows through them.
         canvas, clear = t.zeros_like(board), t.ones(T.shape[:2])
+        if free:
+            # No fixed turns: whichever colour has the best line available takes the next `free` lines.
+            left = {}
+            for k, n_max in schedule:
+                left[k] = left.get(k, 0) + n_max
+            stalls, peak, weak, own, on_top_groups = 0, 0.0, {}, {}, []
+            while any(left.values()) and stalls <= 5 * patience:
+                for k in left:
+                    position.setdefault(k, int(np.random.choice(nodes)))
+                # Each colour offers its best line from where its thread is, or from a few other hooks if that is better.
+                offers = {}
+                for c in left:
+                    if left[c] > 0:
+                        tries = [position[c]] + np.random.choice(nodes, 8, replace=False).tolist()
+                        gains = [fill(c, 0, i, canvas, probe=True)[0] for i in tries]
+                        best = int(np.argmax(gains))
+                        if best and gains[best] > max(gains[0], 0) * 1.15:
+                            position[c] = tries[best]
+                        offers[c] = max(gains[0], gains[best])
+                peak = max(peak, max(offers.values()))
+                for c, g in offers.items():
+                    # A colour whose best line is worth too little, three looks running, is finished.
+                    own[c] = max(own.get(c, 0.0), g)
+                    weak[c] = weak.get(c, 0) + 1 if g < max(free_stop * peak, free_stop_own * own[c]) else 0
+                    # A colour that has not found a single useful line yet gets many more looks before it is dropped.
+                    if (free_stop or free_stop_own) and weak[c] >= (3 if own[c] > 0 else 40):
+                        left[c] = 0
+                offers = {c: g for c, g in offers.items() if left[c] > 0}
+                if not offers:
+                    break
+                k = max(offers, key=offers.get)
+                run = int(free * (1 + free_grow * sum(len(g[1]) for g in groups + on_top_groups) / 1000))  # longer runs deeper in the pile
+                lines, position[k] = fill(k, min(run, left[k]), position[k], canvas)
+                if not lines:
+                    stalls += 1
+                    position = {c: int(np.random.choice(nodes)) for c in left}
+                    continue
+                stalls = 0
+                left[k] -= len(lines)
+                for pile, part in [(groups, [l[:2] for l in lines if not (ends and l[2])]), (on_top_groups, [l[:2] for l in lines if ends and l[2]])]:
+                    if part and pile and pile[-1][0] == k:
+                        pile[-1][1].extend(part)
+                    elif part:
+                        pile.append([k, part])
+            # Board order: the lines laid under, last chosen first, then the lines laid over, in the order chosen.
+            return [[k, [(j, i) for i, j in reversed(lines)]] for k, lines in reversed(groups)] + on_top_groups
         for k, n_max in schedule:
             lines, position[k] = fill(k, n_max, position.get(k, int(np.random.choice(nodes))), canvas)
             groups.append([k, lines])
@@ -358,7 +446,7 @@ def make_paint(recipe: dict, name: str, outputs: Path) -> Path:
     t0 = time.time()
     groups = generate(
         target, geo, palette, schedule, coverage=a["thread"] * x, background=background, weight=weight,
-        lum=a.get("lum", 2.0), chroma=a.get("chroma", 6.0), hops=a.get("hops", 0), too_dark=a.get("too_dark", 1.0), power=a.get("power", 2.0), sweeps=a.get("sweeps", 0), spread=a.get("spread"), top_down=a.get("top_down", False), min_gain=a.get("min_gain", 0.0), length_power=a.get("length_power", 0.0), length_weighted=a.get("length_weighted", False),
+        lum=a.get("lum", 2.0), chroma=a.get("chroma", 6.0), hops=a.get("hops", 0), too_dark=a.get("too_dark", 1.0), power=a.get("power", 2.0), sweeps=a.get("sweeps", 0), spread=a.get("spread"), top_down=a.get("top_down", False), min_gain=a.get("min_gain", 0.0), length_power=a.get("length_power", 0.0), length_weighted=a.get("length_weighted", False), harm=a.get("harm", 1.0), free=a.get("free", 0), free_stop=a.get("free_stop", 0.0), free_grow=a.get("free_grow", 0.0), free_stop_own=a.get("free_stop_own", 0.0), ends=a.get("ends", False),
         log=lambda s, n, e: print(f"sweep {s + 1}: {n} lines, error {e:.5f}", flush=True), seed=a.get("seed", 0),
     )  # fmt: skip
     groups = [g for g in groups if g[1]]

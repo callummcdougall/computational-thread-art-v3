@@ -59,6 +59,20 @@ WA = dict(R67, length_power=1.0, length_weighted=True)
 CAP20 = dict(max_lines_per_color=[3000, 3500, 3000, 3000, 7500])
 VIG = dict(w_filename="mona_ring_w_vig.png", w_gain=30.0)
 BIG = dict(x=400, thread=0.00035)
+M103 = dict(WA, **CAP20, **VIG, background=[170, 130, 90], filename="mona_e1_light.jpg")
+P105 = dict(dict(WA, **PEARL, **CAP20), w_filename="pearl_ring_w_vig.png", w_gain=30.0)
+RECT = dict(WA, shape="Rectangle", jiggle=0.0, background=[18, 15, 14], w_gain=30.0)
+REDHEAD = dict(RECT, w_filename="redhead_w.png", palette=[(245, 243, 238), (235, 215, 90), (225, 110, 40), (190, 40, 30), (16, 14, 12)], max_lines_per_color=[6000, 3000, 4000, 3000, 3000])
+VEIL = dict(RECT, w_filename="veil_w.png", palette=[(245, 243, 238), (235, 215, 90), (200, 25, 30), (110, 15, 20), (16, 14, 12)], max_lines_per_color=[4000, 2000, 7000, 4000, 3000])
+MF = dict(M103, free=50, chroma=2.0)
+HG = dict(harm=2.0, free_grow=0.5)
+PF = dict(P105, free=50, chroma=2.0)
+CAP15 = dict(max_lines_per_color=[2200, 2600, 2200, 2200, 5800])
+RF = dict(REDHEAD, filename="redhead_edit.jpg", free=50, chroma=3.0, background=[6, 5, 5], free_grow=0.5, ends=True)
+VF = dict(VEIL, free=50, chroma=3.0, background=[6, 5, 5], free_grow=0.5, ends=True)
+RT = dict(RF, length_power=0.0, length_weighted=False)
+VT = dict(VF, length_power=0.0, length_weighted=False, max_lines_per_color=[4000, 1500, 8000, 1500, 2000])
+PINK = dict(palette=[(245, 243, 238), (235, 190, 170), (225, 110, 40), (190, 40, 30), (16, 14, 12)], max_lines_per_color=[6000, 3500, 2500, 700, 3000])
 NEW = {  # name: changes to recipes/pearl_paint_tight.json
     "s_soft": SOFT,
     "s_soft_td": dict(SOFT, too_dark=1.5, sharpen=60),
@@ -189,14 +203,159 @@ NEW = {  # name: changes to recipes/pearl_paint_tight.json
     # Round 22 (full size: x=400, thread 0.00035): the (103) recipe, and the Pearl Earring under 20,000 lines.
     "F_mona": dict(WA, **CAP20, **VIG, **BIG, background=[170, 130, 90], filename="mona_e1_light.jpg"),
     "F_pearl": dict(WA, **PEARL, **CAP20, **BIG),
+    # Round 23 (small): the stripe between the eyes. Pixels a line makes worse count `harm` times over.
+    "h2": dict(M103, harm=2.0),
+    "h4": dict(M103, harm=4.0),
+    "h8": dict(M103, harm=8.0),
+    "p_h2": dict(P105, harm=2.0),
+    "p_h4": dict(P105, harm=4.0),
+    "p_h8": dict(P105, harm=8.0),
+    # Round 24 (small): two new subjects, rectangles on a black board, each on the plain crop and on an edited source.
+    "red_crop": dict(REDHEAD, filename="redhead_crop.jpg"),
+    "red_edit": dict(REDHEAD, filename="redhead_edit.jpg"),
+    "veil_crop": dict(VEIL, filename="veil_crop.jpg"),
+    "veil_edit": dict(VEIL, filename="veil_edit.jpg"),
+    # Round 25 (small): the eye stripe again. Which thread sits on top, and whether peaked importance causes it.
+    "wtop": dict(M103, order=[1, 2, 3, 4, 5]),
+    "wtop_c12": dict(M103, order=[1, 2, 3, 4, 5], cycles=12),
+    "wtop_h2": dict(M103, order=[1, 2, 3, 4, 5], harm=2.0),
+    "noimp": dict(M103, w_gain=0.0),
+    "broad": dict(M103, w_filename="mona_ring_w_broad.png", w_gain=10.0),
+    "p_wtop": dict(P105, order=[1, 2, 3, 4, 5]),
+    # Round 26 (small): no fixed turns. The colour with the best line available takes the next run of lines.
+    "free50": dict(M103, free=50),
+    "free10": dict(M103, free=10),
+    "free200": dict(M103, free=200),
+    "p_free50": dict(P105, free=50),
+    "_smoke": dict(M103, free=10, ends=True, x=100, n_nodes=160, max_lines_per_color=[40] * 5),
+    # Round 27 (small): the new subjects again with free colour choice (fixed turns buried the white under orange and red).
+    "red_free": dict(REDHEAD, filename="redhead_edit.jpg", free=50),
+    "red_free_crop": dict(REDHEAD, filename="redhead_crop.jpg", free=50),
+    "veil_free": dict(VEIL, filename="veil_edit.jpg", free=50),
+    "veil_free_crop": dict(VEIL, filename="veil_crop.jpg", free=50),
+    # Round 28 (small): runs of 100, and fixed turns with black spread evenly (30 short turns, light threads first).
+    "free100": dict(M103, free=100, chroma=3.0),
+    "p_free100": dict(P105, free=100, chroma=3.0),
+    "even30": dict(M103, order=[1, 2, 3, 4, 5], cycles=30),
+    "p_even30": dict(P105, order=[1, 2, 3, 4, 5], cycles=30),
+    # Round 29 (small): fewer lines. Mona Lisa capped near 12,000; Pearl Earring spending less on the dark surround.
+    "m12k": dict(M103, free=50, chroma=3.0, max_lines_per_color=[2000, 2200, 1200, 2000, 4800]),
+    "m_cut": dict(M103, free=50, chroma=3.0, min_gain=0.03),
+    "p_lowbg": dict(P105, free=50, chroma=3.0, w_floor=0.3),
+    "p_darkboard": dict(P105, free=50, chroma=3.0, background=[60, 45, 35]),
+    "p_zoom": dict(P105, free=50, chroma=3.0, filename="pearl_zoom.jpg", w_filename="pearl_zoom_w_vig.png"),
+    # Round 30 (small): free choice turned hair blue (colour match outweighed darkness). Weigh colour less.
+    "free50_ch3": dict(M103, free=50, chroma=3.0),
+    "free50_ch2": dict(M103, free=50, chroma=2.0),
+    "free50_ch3_lum4": dict(M103, free=50, chroma=3.0, lum=4.0),
+    "p_free50_ch3": dict(P105, free=50, chroma=3.0),
+    # Round 31 (small): new subjects once more. Free choice now looks from several hooks (it was giving up early), board near-black.
+    "red_free2": dict(REDHEAD, filename="redhead_edit.jpg", free=50, chroma=3.0, background=[6, 5, 5]),
+    "veil_free2": dict(VEIL, filename="veil_edit.jpg", free=50, chroma=3.0, background=[6, 5, 5]),
+    "red_free2_x400": dict(REDHEAD, filename="redhead_edit.jpg", free=50, chroma=3.0, background=[6, 5, 5], x=400, n_nodes=720, thread=0.00035),
+    # Round 32 (small): free choice with a per-colour stopping rule, less white over the hair, runs that grow with depth.
+    "fs02": dict(MF, free_stop=0.02),
+    "fs05": dict(MF, free_stop=0.05),
+    "fs10": dict(MF, free_stop=0.10),
+    "fs05_h2": dict(MF, free_stop=0.05, harm=2.0),
+    "fs05_grow": dict(MF, free_stop=0.05, free_grow=0.5),
+    "p_fs05": dict(P105, free=50, chroma=2.0, free_stop=0.05),
+    "p_fs05_h2_grow": dict(P105, free=50, chroma=2.0, free_stop=0.05, harm=2.0, free_grow=0.5),
+    # Round 33 (small): round 32's stopping thresholds were ten times too strict (2,000-3,000 lines). Gentler ones.
+    "fs002": dict(MF, free_stop=0.002),
+    "fs005": dict(MF, free_stop=0.005),
+    "fs005_h2": dict(MF, free_stop=0.005, harm=2.0),
+    "fs005_grow": dict(MF, free_stop=0.005, free_grow=0.5),
+    "fs005_h2_grow": dict(MF, free_stop=0.005, harm=2.0, free_grow=0.5),
+    "p_fs005": dict(P105, free=50, chroma=2.0, free_stop=0.005),
+    "p_fs005_h2_grow": dict(P105, free=50, chroma=2.0, free_stop=0.005, harm=2.0, free_grow=0.5),
+    # Round 34 (small): each colour stops against its own best offer (the shared scale starved the Pearl of light thread).
+    "own03": dict(MF, **HG, free_stop_own=0.03),
+    "own06": dict(MF, **HG, free_stop_own=0.06),
+    "fs002_hg": dict(MF, **HG, free_stop=0.002),
+    "p_own03": dict(PF, **HG, free_stop_own=0.03),
+    "p_own06": dict(PF, **HG, free_stop_own=0.06),
+    "p_zoom_own03": dict(PF, **HG, free_stop_own=0.03, filename="pearl_zoom.jpg", w_filename="pearl_zoom_w_vig.png"),
+    "p_zoom_own06": dict(PF, **HG, free_stop_own=0.06, filename="pearl_zoom.jpg", w_filename="pearl_zoom_w_vig.png"),
+    # Round 35 (small): round 34 again for the Pearl and the red images after two fixes (a colour with no useful line yet
+    # was dropped after three looks; free choice gave up after too few failed looks).
+    "p_own03b": dict(PF, **HG, free_stop_own=0.03),
+    "p_own03b_noharm": dict(PF, free_grow=0.5, free_stop_own=0.03),
+    "p_zoom_own03b": dict(PF, **HG, free_stop_own=0.03, filename="pearl_zoom.jpg", w_filename="pearl_zoom_w_vig.png"),
+    "p_zoom_own015b": dict(PF, **HG, free_stop_own=0.015, filename="pearl_zoom.jpg", w_filename="pearl_zoom_w_vig.png"),
+    "red_free3": dict(REDHEAD, filename="redhead_edit.jpg", free=50, chroma=3.0, background=[6, 5, 5], free_grow=0.5),
+    "veil_free3": dict(VEIL, filename="veil_edit.jpg", free=50, chroma=3.0, background=[6, 5, 5], free_grow=0.5),
+    # Round 36 (small): each line may go under the pile or over it, whichever helps more (`ends`).
+    "ends_m": dict(MF, ends=True, free_grow=0.5, free_stop=0.005),
+    "ends_m_h2": dict(MF, **HG, ends=True, free_stop=0.005),
+    "ends_m_002": dict(MF, ends=True, free_grow=0.5, free_stop=0.002),
+    "ends_p": dict(PF, ends=True, free_grow=0.5, free_stop_own=0.01),
+    "ends_p_zoom": dict(PF, ends=True, free_grow=0.5, free_stop_own=0.01, filename="pearl_zoom.jpg", w_filename="pearl_zoom_w_vig.png"),
+    "ends_red": dict(REDHEAD, filename="redhead_edit.jpg", free=50, chroma=3.0, background=[6, 5, 5], free_grow=0.5, ends=True),
+    "ends_veil": dict(VEIL, filename="veil_edit.jpg", free=50, chroma=3.0, background=[6, 5, 5], free_grow=0.5, ends=True),
+    # Round 37 (small): about 15,000 lines, no stopping rule. Under-only against under-or-over, with and without the penalty.
+    "m15": dict(MF, **CAP15, free_grow=0.5),
+    "m15_h2": dict(MF, **CAP15, **HG),
+    "m15_ends": dict(MF, **CAP15, free_grow=0.5, ends=True),
+    "m15_ends_h2": dict(MF, **CAP15, **HG, ends=True),
+    "p15": dict(PF, **CAP15, free_grow=0.5),
+    "p15_ends": dict(PF, **CAP15, free_grow=0.5, ends=True),
+    "p15_zoom": dict(PF, **CAP15, free_grow=0.5, filename="pearl_zoom.jpg", w_filename="pearl_zoom_w_vig.png"),
+    "p15_zoom_ends": dict(PF, **CAP15, free_grow=0.5, ends=True, filename="pearl_zoom.jpg", w_filename="pearl_zoom_w_vig.png"),
+    # Round 38 (small): the red images with under-or-over, a paler face in the veil source, and less yellow for the redhead.
+    "red38": dict(RF, max_lines_per_color=[6000, 1000, 4000, 3000, 3000]),
+    "red38_edit2": dict(RF, filename="redhead_edit2.jpg", max_lines_per_color=[6000, 1000, 4000, 3000, 3000]),
+    "red38_h2": dict(RF, harm=2.0, max_lines_per_color=[6000, 1000, 4000, 3000, 3000]),
+    "veil38": dict(VF, filename="veil_edit2.jpg"),
+    "veil38_w": dict(VF, filename="veil_edit2.jpg", max_lines_per_color=[5000, 1000, 6000, 4000, 3000]),
+    "veil38_h2": dict(VF, filename="veil_edit2.jpg", harm=2.0),
+    # Round 39 (small): 15,000 lines, under-only. Fewer white rays: stronger penalty, less white thread, longer runs.
+    "m15_h3": dict(MF, **CAP15, harm=3.0, free_grow=0.5),
+    "m15_h2_w12": dict(MF, **HG, max_lines_per_color=[1200, 2800, 2200, 2400, 6400]),
+    "m15_h2_r100": dict(MF, **CAP15, harm=2.0, free=100, free_grow=0.5),
+    "m15_h2_blk": dict(MF, **HG, max_lines_per_color=[1800, 2600, 1200, 2200, 7200]),
+    "p15_h2": dict(PF, **CAP15, **HG),
+    "p15_h3": dict(PF, **CAP15, harm=3.0, free_grow=0.5),
+    "p15_h2_r100": dict(PF, **CAP15, harm=2.0, free=100, free_grow=0.5),
+    # Round 40: red images. Less of the colours that went wrong (red fan on the redhead, dark red on the veil), finer grid.
+    "red40": dict(RF, max_lines_per_color=[7000, 1000, 3000, 700, 3000]),
+    "red40_big": dict(RF, **BIG, max_lines_per_color=[7000, 1000, 3000, 700, 3000]),
+    "red40_imp": dict(RF, w_gain=60.0, max_lines_per_color=[7000, 1000, 3000, 700, 3000]),
+    "veil40": dict(VF, filename="veil_edit2.jpg", max_lines_per_color=[4000, 1500, 8000, 1500, 2000]),
+    "veil40_big": dict(VF, **BIG, filename="veil_edit2.jpg", max_lines_per_color=[4000, 1500, 8000, 1500, 2000]),
+    "veil40_imp": dict(VF, filename="veil_edit2.jpg", w_gain=60.0, max_lines_per_color=[4000, 1500, 8000, 1500, 2000]),
+    # Round 41: full size of the two best 15,000-line recipes, and one small run with even less white.
+    "F2_mona": dict(MF, **HG, **BIG, max_lines_per_color=[1200, 2800, 2200, 2400, 6400]),
+    "F2_pearl": dict(PF, **CAP15, **HG, **BIG),
+    "m15_h2_w8": dict(MF, **HG, max_lines_per_color=[800, 3000, 2200, 2400, 6600]),
+    # Round 42: red images. Is the weighted-average scoring (which favours short lines in unimportant corners) behind the corner fan?
+    "red42_plain": dict(RF, length_weighted=False, max_lines_per_color=[7000, 1000, 3000, 700, 3000]),
+    "red42_total": dict(RF, length_power=0.0, length_weighted=False, max_lines_per_color=[7000, 1000, 3000, 700, 3000]),
+    "veil42_plain": dict(VF, filename="veil_edit2.jpg", length_weighted=False, max_lines_per_color=[4000, 1500, 8000, 1500, 2000]),
+    "veil42_total": dict(VF, filename="veil_edit2.jpg", length_power=0.0, length_weighted=False, max_lines_per_color=[4000, 1500, 8000, 1500, 2000]),
+    # Round 43: red images scored by total benefit (round 42: faces appear). Redhead: skin-pink thread in place of yellow,
+    # or less orange. Veil: a brighter source so more red goes on.
+    "red43_pink": dict(RT, palette=[(245, 243, 238), (235, 190, 170), (225, 110, 40), (190, 40, 30), (16, 14, 12)], max_lines_per_color=[6000, 3500, 2500, 700, 3000]),
+    "red43_pink_o15": dict(RT, palette=[(245, 243, 238), (235, 190, 170), (225, 110, 40), (190, 40, 30), (16, 14, 12)], max_lines_per_color=[6000, 3500, 1500, 700, 3000]),
+    "red43_o15": dict(RT, max_lines_per_color=[7000, 1000, 1500, 700, 3000]),
+    "veil43": dict(VT, filename="veil_edit3.jpg"),
+    "veil43_h2": dict(VT, filename="veil_edit3.jpg", harm=2.0),
+    "veil43_lum4": dict(VT, filename="veil_edit3.jpg", lum=4.0),
+    # Round 44: veil with bright cloth but the face as before; redhead from a brighter, more saturated source.
+    "veil44": dict(VT, filename="veil_edit4.jpg"),
+    "veil44_big": dict(VT, **BIG, filename="veil_edit4.jpg"),
+    "veil44_imp": dict(VT, filename="veil_edit4.jpg", w_gain=60.0),
+    "red44": dict(dict(RT, **PINK), filename="redhead_edit3.jpg"),
+    "red44_big": dict(dict(RT, **PINK), **BIG, filename="redhead_edit3.jpg"),
+    "red44_o40": dict(dict(RT, **PINK), filename="redhead_edit3.jpg", max_lines_per_color=[6000, 3500, 4000, 1500, 3000]),
     "e1_light_blk5": dict(R67, filename="mona_e1_light.jpg", max_lines_per_color=[6000, 6000, 6000, 6000, 5000]),
 }
-HER_PHOTO = {"pearl_ring.jpg": "abakumova_pearl.webp", "mona_ring.jpg": "her/mona_ring_photo.png", "mona_ring_graded.jpg": "her/mona_ring_photo.png", "mona_ring_graded70.jpg": "her/mona_ring_photo.png", "mona_e1_light.jpg": "her/mona_ring_photo.png", "mona_e2_liftdark.jpg": "her/mona_ring_photo.png", "mona_e3_pale.jpg": "her/mona_ring_photo.png", "mona_e4_cool.jpg": "her/mona_ring_photo.png", "mona_e5_bold.jpg": "her/mona_ring_photo.png", "mona_e6_warmhair.jpg": "her/mona_ring_photo.png", "mona_e7_keepfeatures.jpg": "her/mona_ring_photo.png", "mona_e8_half.jpg": "her/mona_ring_photo.png"}
+HER_PHOTO = {"pearl_zoom.jpg": "abakumova_pearl.webp", "pearl_ring.jpg": "abakumova_pearl.webp", "mona_ring.jpg": "her/mona_ring_photo.png", "mona_ring_graded.jpg": "her/mona_ring_photo.png", "mona_ring_graded70.jpg": "her/mona_ring_photo.png", "mona_e1_light.jpg": "her/mona_ring_photo.png", "mona_e2_liftdark.jpg": "her/mona_ring_photo.png", "mona_e3_pale.jpg": "her/mona_ring_photo.png", "mona_e4_cool.jpg": "her/mona_ring_photo.png", "mona_e5_bold.jpg": "her/mona_ring_photo.png", "mona_e6_warmhair.jpg": "her/mona_ring_photo.png", "mona_e7_keepfeatures.jpg": "her/mona_ring_photo.png", "mona_e8_half.jpg": "her/mona_ring_photo.png"}
 # Every attempt has a number, in the order tried, so it can be referred to by number.
 ORDER = ["sw280_3", "s_soft", "s_soft_td", "s_thin", "s_prim", "s_prim_cyc", "s_prim_thin", "_quick_spread", "a_spread", "a_spread_prim",
          "a_spread_thin", "a_spread_wide", "a_spread_sw", "os_plain", "os_prim", "a_sw_prim", "a_sw_nofocus", "h_wood", "h_wood_imp",
          "h_wood_imp_mix", "h_wood_imp_sharp", "h_black_imp", "h_wood_p7", "f_her", "f_her_blue", "f_her_six", "j_base", "j_fine",
-         "j_fine_sharp", "j_fine_black", "j_fine_hooks", "j_fine_imp", "w_c24", "w_c100", "w_light", "w_darkwood", "w_c24_light", "w_blue", "f2_light", "f2_light_c24", "f2_light_thick", "m_base", "m_c24", "m_c24_blacklast", "m_c100", "m_c24_green", "m_c24_thick", "m_g6", "m_g6_s6", "m_g45_s6", "m_g6_s6_blacklast", "m_g6_s6_thick", "m_g6_s6_c6", "g_c24", "g_c6", "g70_c24", "g_c24_blacklast", "g_c24_green", "g_c24_sharp", "td_c24", "td_c6", "td_c24_min", "td_c24_x400", "td_c24_sharp", "fwd_c24_min", "td_blk", "td_blk_c6", "td_blk_min02", "fwd_blk_min05", "fwd_blk_min03", "td_blk_g70", "td_len1", "td_len05", "td_len1_lemon", "td_len1_darkwood", "fwd_len1_min03", "td_len1_c6", "e1_light", "e2_liftdark", "e3_pale", "e4_cool", "e3_pale_darkwood", "p_td", "p_td_len1", "p_td_c12", "p_td_blue", "e5_bold", "e6_warmhair", "e6_warmhair_blk5", "e1_light_blk5", "wavg", "wavg_strong", "p_wavg", "wa_dark2", "wa_dark4", "wa_tight", "wa_e7", "wa_e8", "p_wa_dark2", "dw", "dw_vig", "mw_vig", "dw_vig_light", "w_vig", "p_vig", "F_mona", "F_pearl"]  # fmt: skip
+         "j_fine_sharp", "j_fine_black", "j_fine_hooks", "j_fine_imp", "w_c24", "w_c100", "w_light", "w_darkwood", "w_c24_light", "w_blue", "f2_light", "f2_light_c24", "f2_light_thick", "m_base", "m_c24", "m_c24_blacklast", "m_c100", "m_c24_green", "m_c24_thick", "m_g6", "m_g6_s6", "m_g45_s6", "m_g6_s6_blacklast", "m_g6_s6_thick", "m_g6_s6_c6", "g_c24", "g_c6", "g70_c24", "g_c24_blacklast", "g_c24_green", "g_c24_sharp", "td_c24", "td_c6", "td_c24_min", "td_c24_x400", "td_c24_sharp", "fwd_c24_min", "td_blk", "td_blk_c6", "td_blk_min02", "fwd_blk_min05", "fwd_blk_min03", "td_blk_g70", "td_len1", "td_len05", "td_len1_lemon", "td_len1_darkwood", "fwd_len1_min03", "td_len1_c6", "e1_light", "e2_liftdark", "e3_pale", "e4_cool", "e3_pale_darkwood", "p_td", "p_td_len1", "p_td_c12", "p_td_blue", "e5_bold", "e6_warmhair", "e6_warmhair_blk5", "e1_light_blk5", "wavg", "wavg_strong", "p_wavg", "wa_dark2", "wa_dark4", "wa_tight", "wa_e7", "wa_e8", "p_wa_dark2", "dw", "dw_vig", "mw_vig", "dw_vig_light", "w_vig", "p_vig", "F_mona", "F_pearl", "h2", "h4", "h8", "p_h2", "p_h4", "p_h8", "red_crop", "red_edit", "veil_crop", "veil_edit", "wtop", "wtop_c12", "wtop_h2", "noimp", "broad", "p_wtop", "free50", "free10", "free200", "p_free50", "_smoke", "red_free", "red_free_crop", "veil_free", "veil_free_crop", "free100", "p_free100", "even30", "p_even30", "m12k", "m_cut", "p_lowbg", "p_darkboard", "p_zoom", "free50_ch3", "free50_ch2", "free50_ch3_lum4", "p_free50_ch3", "red_free2", "veil_free2", "red_free2_x400", "fs02", "fs05", "fs10", "fs05_h2", "fs05_grow", "p_fs05", "p_fs05_h2_grow", "fs002", "fs005", "fs005_h2", "fs005_grow", "fs005_h2_grow", "p_fs005", "p_fs005_h2_grow", "own03", "own06", "fs002_hg", "p_own03", "p_own06", "p_zoom_own03", "p_zoom_own06", "p_own03b", "p_own03b_noharm", "p_zoom_own03b", "p_zoom_own015b", "red_free3", "veil_free3", "ends_m", "ends_m_h2", "ends_m_002", "ends_p", "ends_p_zoom", "ends_red", "ends_veil", "m15", "m15_h2", "m15_ends", "m15_ends_h2", "p15", "p15_ends", "p15_zoom", "p15_zoom_ends", "red38", "red38_edit2", "red38_h2", "veil38", "veil38_w", "veil38_h2", "m15_h3", "m15_h2_w12", "m15_h2_r100", "m15_h2_blk", "p15_h2", "p15_h3", "p15_h2_r100", "red40", "red40_big", "red40_imp", "veil40", "veil40_big", "veil40_imp", "F2_mona", "F2_pearl", "m15_h2_w8", "red42_plain", "red42_total", "veil42_plain", "veil42_total", "red43_pink", "red43_pink_o15", "red43_o15", "veil43", "veil43_h2", "veil43_lum4", "veil44", "veil44_big", "veil44_imp", "red44", "red44_big", "red44_o40"]  # fmt: skip
 NUM = {name: i + 1 for i, name in enumerate(ORDER)}
 
 
